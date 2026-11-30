@@ -369,7 +369,9 @@ export const DiscoveryProvider: React.FC<{ children: React.ReactNode }> = ({
       case "categories":
         return byId(lookups.categories);
       case "countries":
-        return byId(lookups.countries);
+        // The facet list first, then the full list: a profile country no published opportunity
+        // lists (Norfolk Island on Stage, 2026-11-30) still reads as a name, never a GUID.
+        return byId(lookups.countries, lookups.allCountries);
       case "engagementTypes":
         return engagementDisplayName(lookups.engagementTypes, value);
       case "commitment":

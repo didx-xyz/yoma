@@ -96,6 +96,7 @@ import {
   SETTING_USER_POPUP_LEAVINGYOMA,
 } from "~/lib/constants";
 import { userProfileAtom } from "~/lib/store";
+import { notifyProfileChanged } from "~/lib/profileChannel";
 import { useConfirmationModalContext } from "~/context/modalConfirmationContext";
 import { isUserProfileCompleted } from "~/lib/utils/profile";
 import { type User } from "~/server/auth";
@@ -289,10 +290,36 @@ const OpportunityPublicDetails: React.FC<{
     return url.href;
   }, [loginDialogAction]);
 
+  // Save and unsave are the only places the saved count changes, and the profile (its source,
+  // loaded once per tab in `Global.tsx`) is not refetched on navigation: without this the
+  // discovery "Saved" pill and the Yo-ID Saved tab read the old count until a reload, and the
+  // Saved list (cached for an hour) the old rows (BA test 2026-11-27, YOM-1262).
+  const onSavedChange = useCallback(
+    (saved: boolean) => {
+      setIsOppSaved(saved);
+      setUserProfile((profile) =>
+        profile
+          ? {
+              ...profile,
+              opportunityCountSaved: Math.max(
+                0,
+                profile.opportunityCountSaved + (saved ? 1 : -1),
+              ),
+            }
+          : profile,
+      );
+      void queryClient.invalidateQueries({
+        queryKey: ["MyOpportunities_Saved"],
+      });
+      notifyProfileChanged();
+    },
+    [queryClient, setUserProfile],
+  );
+
   const saveOpportunity = useCallback(() => {
     saveMyOpportunity(opportunityInfo.id)
       .then(() => {
-        setIsOppSaved(true);
+        onSavedChange(true);
         toast.success("Opportunity saved");
 
         // 📊 ANALYTICS: track opportunity saved
@@ -310,7 +337,7 @@ const OpportunityPublicDetails: React.FC<{
           icon: false,
         });
       });
-  }, [opportunityInfo.id, opportunityInfo.title]);
+  }, [opportunityInfo.id, opportunityInfo.title, onSavedChange]);
 
   const onUpdateSavedOpportunity = useCallback(() => {
     if (!user) {
@@ -321,7 +348,7 @@ const OpportunityPublicDetails: React.FC<{
     if (isOppSaved) {
       removeMySavedOpportunity(opportunityInfo.id)
         .then(() => {
-          setIsOppSaved(false);
+          onSavedChange(false);
           toast.success("Opportunity removed from saved");
 
           // 📊 ANALYTICS: track opportunity unsaved
@@ -352,6 +379,7 @@ const OpportunityPublicDetails: React.FC<{
     isOppSaved,
     showLoginDialog,
     saveOpportunity,
+    onSavedChange,
   ]);
 
   const onProceedToOpportunity = useCallback(async () => {

@@ -50,8 +50,10 @@ export const LocationBlock: React.FC<{
   const countryId = signedIn
     ? (profile?.countryId ?? null)
     : draft.location.countryId;
+  // The full list, never the facet list: the profile's country is shown whether or not a live
+  // opportunity lists it (Norfolk Island on Stage, 2026-11-30).
   const country =
-    lookups.countries.find(
+    lookups.allCountries.find(
       (c) => c.id === countryId && c.codeAlpha2 !== COUNTRY_CODE_WW,
     ) ?? null;
   const stale = signedIn && isStaleUserLocation(draft.location, countryId);

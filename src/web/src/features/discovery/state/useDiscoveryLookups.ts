@@ -18,6 +18,7 @@ import type {
 } from "~/api/models/opportunity";
 import {
   getAccessibilityOptions,
+  getCountries,
   getCurrencies,
   getEducations,
   getEngagementTypes,
@@ -71,6 +72,12 @@ export interface DiscoveryLookups {
   types: OpportunityType[];
   categories: OpportunityCategory[];
   countries: Country[];
+  /**
+   * The FULL country list, where `countries` is the facet list of what published opportunities
+   * use. Labels a profile country no live opportunity lists (2026-11-30: Norfolk Island on Stage
+   * read as its GUID in the Where segment and chip). `staleTime: Infinity`, loaded once.
+   */
+  allCountries: Country[];
   languages: Language[];
   /**
    * The FULL language list — the wizard's search (`useLanguageSearch`), where `languages` is the
@@ -206,6 +213,12 @@ export function useDiscoveryLookups(): DiscoveryLookups {
     queryFn: () => getLanguages(),
     staleTime: Infinity,
   });
+  // The FULL country list — labels alone; the Where options stay the facet list.
+  const allCountriesQuery = useQuery({
+    queryKey: ["discovery", "lookup", "allCountries"],
+    queryFn: () => getCountries(),
+    staleTime: Infinity,
+  });
   // The Education lookup — the wizard's query (`usePreferenceOptions`), one cache entry.
   const educationsQuery = useQuery({
     queryKey: ["discovery", "lookup", "educations"],
@@ -245,6 +258,7 @@ export function useDiscoveryLookups(): DiscoveryLookups {
     types: types ?? NONE,
     categories: categoriesQuery.data ?? NONE,
     countries: countriesQuery.data ?? NONE,
+    allCountries: allCountriesQuery.data ?? NONE,
     languages: languagesQuery.data ?? NONE,
     allLanguages: allLanguagesQuery.data ?? NONE,
     engagementTypes: engagementTypesQuery.data ?? NONE,
@@ -288,6 +302,7 @@ export function useDiscoveryLookups(): DiscoveryLookups {
         ...queries,
         accessibilityQuery,
         allLanguagesQuery,
+        allCountriesQuery,
         educationsQuery,
       ])
         if (query.isError) void query.refetch();

@@ -47,9 +47,10 @@ export const WhereControl: React.FC = () => {
 
   const countries = effectiveFilters.countries;
   // Worldwide is a real filter value but no place: region and city need an actual country.
+  // The full list: a profile country no live opportunity lists is still a place to search in.
   const country =
     countries.length === 1
-      ? (lookups.countries.find(
+      ? (lookups.allCountries.find(
           (c) => c.id === countries[0] && c.codeAlpha2 !== COUNTRY_CODE_WW,
         ) ?? null)
       : null;

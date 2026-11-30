@@ -22,6 +22,7 @@ import { ApiErrors } from "../Status/ApiErrors";
 import { useSession } from "next-auth/react";
 import { useSetAtom } from "jotai";
 import { userProfileAtom } from "~/lib/store";
+import { notifyProfileChanged } from "~/lib/profileChannel";
 import { Loading } from "../Status/Loading";
 import FormMessage, { FormMessageType } from "../Common/FormMessage";
 import { validateEmail } from "~/lib/validate";
@@ -401,8 +402,10 @@ export const UserProfileForm: React.FC<{
           return;
         }
 
-        // update userProfile Atom (used by NavBar/UserMenu.tsx, refresh profile picture)
+        // update userProfile Atom (used by NavBar/UserMenu.tsx, refresh profile picture) and
+        // tell the other open tabs (their country and counts follow without a reload)
         setUserProfileAtom(userProfileResult);
+        notifyProfileChanged();
 
         // invalidate queries
         await queryClient.invalidateQueries({

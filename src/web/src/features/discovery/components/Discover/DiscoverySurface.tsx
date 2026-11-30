@@ -232,7 +232,7 @@ export const DiscoverySurface: React.FC = () => {
             <div className="grow">
               <SegmentedSearchBar onOpenFilters={() => setFiltersOpen(true)} />
             </div>
-            <SavedOpportunitiesLink />
+            <SavedOpportunitiesLink idSuffix="Md" />
           </div>
           {/* Below md the badge row sits ABOVE the search pill, inside the purple header, matching
               desktop (2026-09-22). It scrolls sideways at compact density; `min-h-8` reserves its
@@ -281,7 +281,7 @@ export const DiscoverySurface: React.FC = () => {
                 )}
               </span>
             </button>
-            <SavedOpportunitiesLink />
+            <SavedOpportunitiesLink idSuffix="Sm" />
           </div>
           <CategoryCarousel />
         </div>

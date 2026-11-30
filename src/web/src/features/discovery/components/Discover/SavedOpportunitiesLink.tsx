@@ -26,7 +26,10 @@ const BOX =
   "flex min-h-10 w-20 shrink-0 items-center justify-center gap-2 rounded-full text-xs font-semibold md:text-sm lg:w-36";
 const BONE_TIMEOUT_MS = 8000;
 
-export const SavedOpportunitiesLink: React.FC = () => {
+/** `idSuffix` keeps the ids unique: the surface renders the pill once per breakpoint. */
+export const SavedOpportunitiesLink: React.FC<{ idSuffix: "Md" | "Sm" }> = ({
+  idSuffix,
+}) => {
   const { status } = useSession();
   const profile = useAtomValue(userProfileAtom);
   const pending =
@@ -45,6 +48,7 @@ export const SavedOpportunitiesLink: React.FC = () => {
 
   return (
     <Link
+      id={`lnkDiscoverySaved${idSuffix}`} // e2e
       href="/yoid/opportunities/saved"
       title="Saved opportunities"
       className={`text-purple bg-white ${BOX}`}
@@ -52,7 +56,10 @@ export const SavedOpportunitiesLink: React.FC = () => {
       <IoHeartOutline className="h-4 w-4 shrink-0" />
       <span className="max-lg:sr-only">Saved</span>
       {profile.opportunityCountSaved > 0 && (
-        <span className="bg-purple flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs text-white tabular-nums">
+        <span
+          id={`lblDiscoverySavedCount${idSuffix}`} // e2e
+          className="bg-purple flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs text-white tabular-nums"
+        >
           {formatNumber(profile.opportunityCountSaved)}
         </span>
       )}

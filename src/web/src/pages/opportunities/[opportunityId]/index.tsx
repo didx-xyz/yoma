@@ -135,6 +135,7 @@ const OpportunityDetails: NextPageWithLayout<{
         {/* BREADCRUMB */}
         <div className="flex flex-row items-center gap-2 py-6 text-xs text-white">
           <Link
+            id="lnkOpportunityBreadcrumb" // e2e
             className="hover:text-gray flex max-w-[200px] min-w-0 items-center font-bold"
             href={OPPORTUNITIES_SEARCH_URL}
             onClick={onBackClick}

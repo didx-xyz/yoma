@@ -447,6 +447,11 @@ commitment set; **accessibility excludes** those that have not described their a
       site's five languages / the youth's country and Worldwide while collapsed, and read A–Z
       once "Show all" is open — dialog, sheet, bar popovers and the wizard (one helper,
       `lib/optionOrder.ts`; see Decisions 2026-10-22, third entry).
+- [x] **BA test round (Konanani / Camila, 2026-11-25 → 27)**: two fixes (see Decisions
+      2026-11-30) — a country outside the facet list read as its GUID; the Saved count did not
+      move after save/unsave. Three findings answered, not changed: "Who it's aimed at" offers
+      only groups live opportunities use; Provider is the free-text field, not the organisation;
+      the Yo-ID pager appears from the 13th row. Linear reply waits for the Stage deploy.
 
 ## Decisions
 
@@ -1843,6 +1848,38 @@ commitment set; **accessibility excludes** those that have not described their a
   answered, not changed: a radius search is sent as `radius: { coordinates, radiusKm }` and
   matches only opportunities with coordinates. The clipped search-bar text is unreproduced (no
   width given) and stays open.
+- 2026-11-30 (BA test round, jam `035171d5…` and the YOM-1262 comments of 2026-11-27):
+  - **Country labels fall back to the full lookup.** Camila's step-4 country was Norfolk
+    Island, which no live opportunity lists, so it was absent from the `search/filter/country`
+    facet list and the Where segment, the chip and the section summary showed its GUID
+    (reproduced locally with `?where=<Niger id>`). `useDiscoveryLookups` gains `allCountries`
+    (`/lookup/country`, `staleTime: Infinity`); `resolveLabel("countries")`, the Where summary in
+    `useSectionModel`, `WhereControl` (so region/city still render for such a country) and the
+    wizard's `LocationBlock` read the facet list first, then the full list — the same rule
+    languages and accommodations already had. The Where OPTIONS stay the facet list; the
+    "Jobs in <country>" quick search and the home rail still require a listed country.
+  - **Saved count moves without a reload.** The count is `userProfileAtom.opportunityCountSaved`,
+    loaded once per tab (`Global.tsx` skips the fetch once set) — not react-query, so no
+    invalidation could fix it. `OpportunityPublicDetails` now adjusts the atom by ±1 after a
+    successful save/unsave and invalidates `["MyOpportunities_Saved"]` so the Yo-ID Saved list
+    (staleTime 1 h) refetches on its next visit.
+  - **Other tabs follow through a BroadcastChannel, not a shared atom** (Jason, 2026-11-30:
+    "still wrong on existing tabs"). A storage-backed atom would persist PII or add a second
+    source of truth beside `profile.opportunityCountSaved`, survive sign-out, and still leave
+    the country stale. Instead `lib/profileChannel.ts`: the tab that saved/unsaved
+    (`OpportunityPublicDetails`) or edited the profile (`UserProfileForm`) posts on
+    `yoma.profile`; every other signed-in tab (`Global.tsx`) refetches `GET /user` into its own
+    atom. One request per open tab per change; Safari < 15.4 keeps today's reload.
+  - Not bugs, to be answered on the ticket once Stage has the fixes: "Who it's aimed at" lists
+    only groups a live opportunity is tagged with (Stage: Women / girls); Provider is the
+    opportunity's free-text field (`OpportunityService.Search.cs` `Contains`), not the
+    organisation, and Atingi/Alison/GenU rows on Stage mostly have none; the Yo-ID pager renders
+    only past one page of 12 (`Pager.tsx`), Camila had exactly 12. The jam's two failed requests
+    are `PATCH /user` 401s — an expired session in the profile tab, not validation.
+  - e2e: `discovery-filters.spec.ts` deep-links `?where=<unlisted country>` and expects the
+    name chip and no GUID text; `opportunity-details.spec.ts` saves, returns through the
+    breadcrumb (client-side) and expects the pill count ±1. Ids added: `#lnkDiscoverySaved{Md,Sm}`,
+    `#lblDiscoverySavedCount{Md,Sm}` (the pill renders once per breakpoint), `#lnkOpportunityBreadcrumb`.
 
 ## BA sign-off summary (2026-09-22)
 
