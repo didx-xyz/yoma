@@ -3,8 +3,8 @@
 ## Meta
 
 - **Epic**: [YOM-1324](https://linear.app/didx/issue/YOM-1324)
-- **Owners**: Robbie (keycloak)
-- **Areas**: keycloak
+- **Owners**: Robbie (keycloak), Adrian (API hand-off)
+- **Areas**: keycloak, api
 - **Status**: review
 - **Started**: 2026-11-25
 - **Branch**: `feature/yom-1324-ixo-auth-hub-signs-yoma-users-in-without`
@@ -17,7 +17,14 @@ IXO's Auth Hub signs Yoma users in through WorkOS, which uses the `ixo-webos` Ke
 
 | Folder | Ticket | Area | Status |
 | --- | --- | --- | --- |
-| [`YOM-1324-ixo-auth-hub-signs-yoma-users-in-without-workos/`](./YOM-1324-ixo-auth-hub-signs-yoma-users-in-without-workos/feature.md) | [YOM-1324](https://linear.app/didx/issue/YOM-1324) | keycloak | review |
+| [`YOM-1324-ixo-auth-hub-signs-yoma-users-in-without-workos/`](./YOM-1324-ixo-auth-hub-signs-yoma-users-in-without-workos/feature.md) | [YOM-1324](https://linear.app/didx/issue/YOM-1324) | keycloak, api | review |
+
+## API Hand-off Follow-up (2026-11-30)
+
+IXO confirmed its `/users/access` endpoint supports phone-only accounts with Yoma sign-in through Keycloak SSO (not authentication using a Yo-ID credential).
+Remove the API's legacy email-only skip without changing the existing payload: Yoma's phone number is
+already sent as `profile.mobile`. Implementation and Stage acceptance are tracked in the feature below.
+This follow-up does not change Keycloak, Helm, credentials or the existing environment gates.
 
 ## Out of Scope (whole epic)
 

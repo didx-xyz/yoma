@@ -81,11 +81,15 @@ namespace Yoma.Core.Test.PartnerSync
     }
 
     [Theory]
-    [InlineData(SyncPartner.Alison)]
-    [InlineData(SyncPartner.IXO)]
-    public async Task MissingProfile_ThrowsValidationBeforeCallingProvider(SyncPartner partner)
+    [InlineData(SyncPartner.Alison, "user@example.com")]
+    [InlineData(SyncPartner.IXO, "user@example.com")]
+    [InlineData(SyncPartner.IXO, null)]
+    [InlineData(SyncPartner.IXO, "")]
+    [InlineData(SyncPartner.IXO, "  ")]
+    public async Task MissingProfile_ThrowsValidationBeforeCallingProvider(SyncPartner partner, string? email)
     {
       var fixture = new Fixture(partner);
+      fixture.User.Email = email;
       fixture.User.FirstName = " ";
       fixture.User.Surname = null;
       fixture.User.CountryId = null;
@@ -109,12 +113,10 @@ namespace Yoma.Core.Test.PartnerSync
       fixture.Provider.Verify(o => o.Authenticate(It.IsAny<SyncRequestUserAuthentication>()), Times.Once);
     }
 
-    [Theory]
-    [InlineData(SyncPartner.Alison)]
-    [InlineData(SyncPartner.IXO)]
-    public async Task NoEmail_PreservesProviderRedirectBehaviour(SyncPartner partner)
+    [Fact]
+    public async Task AlisonWithoutEmail_PreservesProviderRedirectBehaviour()
     {
-      var fixture = new Fixture(partner);
+      var fixture = new Fixture(SyncPartner.Alison);
       fixture.User.Email = null;
       fixture.User.FirstName = null;
       fixture.User.Surname = null;
@@ -123,6 +125,31 @@ namespace Yoma.Core.Test.PartnerSync
       await fixture.Authenticate();
 
       fixture.Provider.Verify(o => o.Authenticate(It.IsAny<SyncRequestUserAuthentication>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task PhoneOnlyIXOUser_PassesPhoneAndPersistsPartnerLink()
+    {
+      var fixture = new Fixture(SyncPartner.IXO);
+      fixture.User.Email = null;
+      fixture.User.EmailConfirmed = null;
+      fixture.User.Username = "+27820000001";
+      fixture.User.PhoneNumber = "+27820000001";
+      fixture.Provider.Setup(o => o.Authenticate(It.IsAny<SyncRequestUserAuthentication>()))
+        .ReturnsAsync(new SyncResultUserAuthentication
+        {
+          URL = "https://partner.example/authenticated",
+          UserSyncInfo = new SyncInfoUserPartner { Partner = SyncPartner.IXO, ExternalId = "ixo-user" }
+        });
+
+      var result = await fixture.Authenticate();
+
+      Assert.Equal("https://partner.example/authenticated", result!.URL);
+      fixture.Provider.Verify(o => o.Authenticate(It.Is<SyncRequestUserAuthentication>(request =>
+        request.UserId == fixture.User.Id && request.Username == fixture.User.Username &&
+        request.Email == null && request.PhoneNumber == fixture.User.PhoneNumber)), Times.Once);
+      fixture.State.Verify(o => o.UpsertUserSyncInfo(fixture.User.Id, It.Is<SyncInfoUserPartner>(info =>
+        info.Partner == SyncPartner.IXO && info.ExternalId == "ixo-user" && info.DateLastRedirect.HasValue)), Times.Once);
     }
 
     [Fact]
@@ -165,10 +192,13 @@ namespace Yoma.Core.Test.PartnerSync
       fixture.Factory.Verify(o => o.CreateClient<ISyncProviderClientUserAuthentication>(It.IsAny<SyncPartner>()), Times.Never);
     }
 
-    [Fact]
-    public async Task ProviderOutage_PreservesBestEffortFallback()
+    [Theory]
+    [InlineData(SyncPartner.Alison)]
+    [InlineData(SyncPartner.IXO)]
+    public async Task ProviderOutage_PreservesBestEffortFallback(SyncPartner partner)
     {
-      var fixture = new Fixture(SyncPartner.Alison);
+      var fixture = new Fixture(partner);
+      if (partner == SyncPartner.IXO) fixture.User.Email = null;
       fixture.Provider.Setup(o => o.Authenticate(It.IsAny<SyncRequestUserAuthentication>()))
         .ThrowsAsync(new HttpRequestException("Partner unavailable"));
 

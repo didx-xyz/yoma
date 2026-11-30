@@ -5,9 +5,9 @@
 - **Feature**: `ixo-auth-hub` client in the `yoma` realm
 - **Epic**: [YOM-1324](../README.md)
 - **Ticket**: [YOM-1324](https://linear.app/didx/issue/YOM-1324)
-- **Owner**: Robbie
-- **Areas**: keycloak
-- **Status**: review — enabled in Prod on master; awaiting the `current` cherry-pick and patch release
+- **Owner**: Robbie (Keycloak), Adrian (API hand-off)
+- **Areas**: keycloak, api
+- **Status**: review — phone-only API hand-off prepared on master-based branch; awaiting Adrian review and Stage deployment
 - **Started**: 2026-11-25
 
 ## Problem / Goal
@@ -45,6 +45,30 @@ Local, Dev and Stage use IXO's non-production hubs (`dev.auth.ixo.earth`, `test.
 - [ ] Cherry-pick the client and the Prod enable into `current`, cut a patch release, and send IXO the Prod secret
 
 ## Decisions
+
+- 2026-11-30: IXO confirmed `/users/access` now supports users without email. Authentication is Yoma sign-in through Keycloak SSO, not through a Yo-ID credential. Remove the legacy email-only return in `IXOClient.Authenticate`. Keep the existing `UserAccessRequest`: `profile.userId` is Yoma's application user ID (not a newly introduced Keycloak subject), `profile.username` is the username, `profile.mobile` comes from `User.PhoneNumber`, and `profile.email` remains nullable. No phone number is fabricated or substituted into email.
+- 2026-11-30: The shared profile validator must no longer bypass IXO when email is missing. First name, surname and country remain required; missing values should reach the UI as validation errors, not be swallowed as a failed hand-off. Preserve Alison's email-less fallback and linked-user rules. Keep the verified-email requirement when an email is present; this request removes the missing-email skip, not that security check.
+- 2026-11-30: Keep environment gating, response validation, token URL encoding, partner-user mapping and best-effort fallback on partner failure unchanged. Regression tests mock the provider HTTP boundary. Real Jambo sign-in remains an IXO Stage acceptance test; no live partner call is made by the unit suite.
+
+## API Hand-off Follow-up Tasks
+
+- [x] Trace existing phone mapping through the shared service and IXO request serializer.
+- [x] Remove the IXO email-only skip and align required-profile validation.
+- [x] Add regression tests for null/empty/whitespace email, email-only and email-plus-phone payloads, tokenized navigation, partner mapping, disabled sync and failure/invalid-response handling.
+- [ ] Adrian reviews the uncommitted diff; commit/push/PR require explicit approval.
+- [ ] Deploy to Stage and notify IXO for a phone-only end-to-end test.
+- [ ] IXO confirms Jambo sign-in and opportunity context for a phone-only account; verify an email account still works.
+
+### Stage Acceptance
+
+With IXO user authentication enabled, sign in to Yoma using a phone-only account with first name,
+surname and country, then open a pull-synced IXO opportunity and select **Go to opportunity**.
+Confirm Jambo receives the hand-off token and signs the same user in at the selected opportunity.
+Repeat with an email account. A phone-only profile missing required details must receive the existing
+profile-completion validation rather than silently bypassing the hand-off. Tokens must not be copied
+into tickets or screenshots. No historical user/contact data backfill is required.
+
+## Keycloak Decisions (existing)
 
 - 2026-11-25: Multi-value URIs come from one env var each. keycloak-config-cli substitutes variables into the raw file before it parses YAML (`KeycloakImportProvider.substituteImportResource`, v6.5.1), so `redirectUris: $(env:X)` with `X='["a","b"]'` becomes a YAML list. `post.logout.redirect.uris` is a string attribute, so its env var uses Keycloak's `##` separator. New clients with several URIs should follow this pattern. Existing single-URL clients are unchanged.
 - 2026-11-25: No env var defaults. With `import.var-substitution.undefined-is-error=true` (the config-cli default), a missing secret or URI fails the import loudly instead of creating a client with an empty secret.
