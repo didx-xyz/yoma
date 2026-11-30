@@ -43,6 +43,7 @@ import {
   screenWidthAtom,
   userProfileAtom,
 } from "~/lib/store";
+import { onProfileChanged } from "~/lib/profileChannel";
 import { fetchClientEnv } from "~/lib/utils";
 import {
   isUserProfileCompleted,
@@ -589,6 +590,18 @@ export const Global: React.FC = () => {
 
     analytics.setUser(session?.user || null);
   }, [session, sessionStatus]);
+
+  // 🔔 ANOTHER TAB CHANGED THE PROFILE (a save on an opportunity page, a profile edit): refetch
+  // into this tab's atom so its saved count and country follow without a reload. Failures are
+  // left to the next full load — the tab that changed the profile already reported any error.
+  useEffect(() => {
+    if (!session) return;
+    return onProfileChanged(() => {
+      getUserProfile()
+        .then(setUserProfile)
+        .catch(() => undefined);
+    });
+  }, [session, setUserProfile]);
 
   // 🔔 POST LOG-IN
   // get user profile after log in & perform post login checks

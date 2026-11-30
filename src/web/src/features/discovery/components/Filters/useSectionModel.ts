@@ -213,7 +213,11 @@ export function useSectionModel(section: FilterSectionDef): SectionModel {
         summary:
           whereSummary(
             effectiveFilters,
-            (id) => lookups.countries.find((c) => c.id === id)?.name ?? id,
+            (id) =>
+              (
+                lookups.countries.find((c) => c.id === id) ??
+                lookups.allCountries.find((c) => c.id === id)
+              )?.name ?? id,
           ) ?? "Anywhere",
       };
     }

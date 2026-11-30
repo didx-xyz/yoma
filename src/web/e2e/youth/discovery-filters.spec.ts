@@ -171,3 +171,26 @@ test("a Job card names its minimum education, labelled through the Education loo
   // The facts are what the card shows, not a raw lookup id.
   await expect(page.getByText(/^[0-9a-f]{8}-[0-9a-f]{4}-/)).toHaveCount(0);
 });
+
+test("a country no live opportunity lists still reads as its name, never a GUID (YOM-1262)", async ({
+  page,
+  baseURL,
+}) => {
+  // The Where labels come from the facet list (countries with live opportunities) and fall back
+  // to the full lookup; a profile country outside the facet list once showed as its id.
+  const api = await ApiClient.forRole("youth", baseURL!);
+  type Country = { id: string; name: string; codeAlpha2: string };
+  const [all, facet] = await Promise.all([
+    api.get("/lookup/country") as Promise<Country[]>,
+    api.get("/opportunity/search/filter/country") as Promise<Country[]>,
+  ]);
+  await api.dispose();
+  const listed = new Set(facet.map((c) => c.id));
+  const unlisted = all.find((c) => !listed.has(c.id) && c.codeAlpha2 !== "WW");
+  test.skip(!unlisted, "every country has a live opportunity in this seed");
+
+  await page.goto(`${ROUTES.discover}?where=${unlisted!.id}`);
+  await expect(chip(page, `Where: ${unlisted!.name}`)).toBeVisible();
+  await expect(page.locator("#hdrDiscoveryResults")).toHaveText(/^0 matches/);
+  await expect(page.getByText(/^[0-9a-f]{8}-[0-9a-f]{4}-/)).toHaveCount(0);
+});
