@@ -7,7 +7,7 @@
 - **Ticket**: [YOM-1324](https://linear.app/didx/issue/YOM-1324)
 - **Owner**: Robbie (Keycloak), Adrian (API hand-off)
 - **Areas**: keycloak, api
-- **Status**: review — phone-only API hand-off prepared on master-based branch; awaiting Adrian review and Stage deployment
+- **Status**: review — verified-contact matrix tested locally and accepted by IXO; pending Adrian review and Stage rollout
 - **Started**: 2026-11-25
 
 ## Problem / Goal
@@ -46,6 +46,10 @@ Local, Dev and Stage use IXO's non-production hubs (`dev.auth.ixo.earth`, `test.
 
 ## Decisions
 
+- 2026-11-30 (approved package maintenance): Adrian requested stable updates while retaining .NET 10. Updated only Sentry.AspNetCore 7.0.1 -> 7.1.0, Schick.Keycloak.RestApiClient 26.7.4 -> 26.8.2 and AWSSDK.S3 4.1.2.1 -> 4.1.3. All targets remain net10.0; no Microsoft/EF/Npgsql major upgrades. Full solution restore/build and formatting were verified explicitly with SDK 10.0.403, since the machine's default SDK is 11.0.100. Full suite after restore: 2,529 total, zero errors/failures/skips, three not run.
+- 2026-11-30 (partner acceptance): Michael accepted the matrix and presence-means-verified contract without confirmation flags. Missing contacts may be omitted or null. Mobile must be E.164 including `+` for exact matching to the Keycloak token. Yoma's user upsert already normalizes phone to E.164 and validates international format; IXO mapping preserves the stored value (trimming only). HTTP regression coverage asserts the leading `+` and country code. IXO's corresponding test-endpoint update is not yet confirmed deployed.
+- 2026-11-30 (follow-up): Supersedes the IXO-only part of the earlier verified-email gate decision below. A confirmed phone permits IXO hand-off even when email exists but is unconfirmed. Filter both contacts independently using nonblank value plus confirmation exactly `true`; null/false confirmation is not verified. If neither remains, return a validation error before the provider call. Do not mutate the user record or add confirmation flags. Partner approval of the proposed contract remains outstanding; see the epic README.
+- 2026-11-30 (follow-up): Use explicit partner switches for contact and profile rules. Alison and Umuzi retain their existing behaviour. SAYouth, Jobberman, JobJack and unknown future partners throw `NotSupportedException` if user authentication is enabled without implemented rules; the existing warning/default-URL fallback handles this without calling a provider or saving a link. Partners without the capability continue to bypass this path.
 - 2026-11-30: IXO confirmed `/users/access` now supports users without email. Authentication is Yoma sign-in through Keycloak SSO, not through a Yo-ID credential. Remove the legacy email-only return in `IXOClient.Authenticate`. Keep the existing `UserAccessRequest`: `profile.userId` is Yoma's application user ID (not a newly introduced Keycloak subject), `profile.username` is the username, `profile.mobile` comes from `User.PhoneNumber`, and `profile.email` remains nullable. No phone number is fabricated or substituted into email.
 - 2026-11-30: The shared profile validator must no longer bypass IXO when email is missing. First name, surname and country remain required; missing values should reach the UI as validation errors, not be swallowed as a failed hand-off. Preserve Alison's email-less fallback and linked-user rules. Keep the verified-email requirement when an email is present; this request removes the missing-email skip, not that security check.
 - 2026-11-30: Keep environment gating, response validation, token URL encoding, partner-user mapping and best-effort fallback on partner failure unchanged. Regression tests mock the provider HTTP boundary. Real Jambo sign-in remains an IXO Stage acceptance test; no live partner call is made by the unit suite.
@@ -55,9 +59,34 @@ Local, Dev and Stage use IXO's non-production hubs (`dev.auth.ixo.earth`, `test.
 - [x] Trace existing phone mapping through the shared service and IXO request serializer.
 - [x] Remove the IXO email-only skip and align required-profile validation.
 - [x] Add regression tests for null/empty/whitespace email, email-only and email-plus-phone payloads, tokenized navigation, partner mapping, disabled sync and failure/invalid-response handling.
-- [ ] Adrian reviews the uncommitted diff; commit/push/PR require explicit approval.
-- [ ] Deploy to Stage and notify IXO for a phone-only end-to-end test.
+- [x] Adrian reviewed and shipped the initial email-guard removal via PR #2052.
+- [x] Initial change deployed to Stage; IXO confirmed email accounts work end to end.
 - [ ] IXO confirms Jambo sign-in and opportunity context for a phone-only account; verify an email account still works.
+
+### Verified-contact follow-up tasks
+
+- [x] Implement the contact matrix in domain and omit filtered contacts in the IXO JSON payload.
+- [x] Explicitly enumerate current partners and reject unsupported authentication rules by default.
+- [x] Add coverage for absent, empty, whitespace and present contacts with true/false/null confirmation.
+- [x] Complete local build, regression and formatting checks: final review expanded coverage to 656 PartnerSync tests, all passing. Full runner reports 2,529 total, zero failures/errors/skips and three not run. Changed-file formatting passes.
+- [ ] Adrian reviews the uncommitted change.
+- [x] IXO accepts the no-flag contact contract before rollout (Michael's reply, 2026-11-30).
+- [ ] Deploy approved follow-up to Stage and test both-contact and phone-only SSO cases with IXO.
+
+| Email | Phone | Contact payload / outcome |
+| --- | --- | --- |
+| Absent | Absent | Block |
+| Absent | Unconfirmed | Block |
+| Absent | Confirmed | Phone only |
+| Unconfirmed | Absent | Block |
+| Unconfirmed | Unconfirmed | Block |
+| Unconfirmed | Confirmed | Phone only |
+| Confirmed | Absent | Email only |
+| Confirmed | Unconfirmed | Email only |
+| Confirmed | Confirmed | Both |
+
+Absent includes empty/whitespace. Unconfirmed includes null confirmation. A true flag without a
+nonblank contact value does not satisfy verification. The user's stored profile is unchanged.
 
 ### Stage Acceptance
 

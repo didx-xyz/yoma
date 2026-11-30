@@ -204,8 +204,8 @@ namespace Yoma.Core.Infrastructure.IXO.PartnerSync.Client
         };
       }
 
-      // IXO /users/access accepts a nullable profile.email; PhoneNumber maps to profile.mobile.
-      // Do not gate tokenized hand-off on email presence: phone-only accounts are supported.
+      // The domain supplies only verified contacts for IXO; null email/mobile fields are omitted.
+      // /users/access supports either contact, so do not require email for phone-only accounts.
       return await AuthenticateFromApi(request);
     }
     #endregion

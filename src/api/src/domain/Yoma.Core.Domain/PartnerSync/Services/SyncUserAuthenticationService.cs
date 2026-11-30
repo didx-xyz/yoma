@@ -98,12 +98,39 @@ namespace Yoma.Core.Domain.PartnerSync.Services
         if (string.IsNullOrWhiteSpace(partnerSyncInfo.ExternalId))
           throw new InvalidOperationException("Partner external id is required");
 
-        // Partner sign-in may locate an existing account by email; only send a verified address.
-        // Umuzi's current redirect passes only the Yoma user ID, without email-based authentication.
-        if (partnerSyncInfo.Partner != SyncPartner.Umuzi &&
-          !string.IsNullOrWhiteSpace(user.Email) && user.EmailConfirmed != true)
-          throw new ValidationException([new ValidationFailure(nameof(user.Email),
-            "Please verify your email address before continuing to the partner.")]);
+        var email = user.Email;
+        var phoneNumber = user.PhoneNumber;
+        switch (partnerSyncInfo.Partner)
+        {
+          case SyncPartner.IXO:
+            // Contact presence in IXO's hand-off means verified. Omit each unconfirmed contact
+            // independently; a confirmed email or phone is sufficient, but never infer confirmation.
+            email = user.EmailConfirmed == true && !string.IsNullOrWhiteSpace(email) ? email : null;
+            phoneNumber = user.PhoneNumberConfirmed == true && !string.IsNullOrWhiteSpace(phoneNumber) ? phoneNumber : null;
+            if (email == null && phoneNumber == null)
+              throw new ValidationException([new ValidationFailure(nameof(user.Email),
+                "Please verify your email address or phone number before continuing to IXO.")]);
+            break;
+
+          case SyncPartner.Alison:
+            // Alison links by email; preserve its email-less navigation and verified-email rules.
+            if (!string.IsNullOrWhiteSpace(email) && user.EmailConfirmed != true)
+              throw new ValidationException([new ValidationFailure(nameof(user.Email),
+                "Please verify your email address before continuing to the partner.")]);
+            break;
+
+          case SyncPartner.Umuzi:
+            // Umuzi's redirect uses only the Yoma user ID, not contact-based account linking.
+            break;
+
+          case SyncPartner.SAYouth:
+          case SyncPartner.Jobberman:
+          case SyncPartner.JobJack:
+            throw new NotSupportedException($"User authentication contact rules are not defined for partner '{partnerSyncInfo.Partner}'");
+
+          default:
+            throw new NotSupportedException($"Partner '{partnerSyncInfo.Partner}' is not supported");
+        }
 
         var userSyncInfo = _syncStateService.GetUserSyncInfo(user.Id);
         var country = user.CountryId.HasValue ? _countryService.GetByIdOrNull(user.CountryId.Value) : null;
@@ -112,8 +139,8 @@ namespace Yoma.Core.Domain.PartnerSync.Services
         {
           UserId = user.Id,
           Username = user.Username,
-          Email = user.Email,
-          PhoneNumber = user.PhoneNumber,
+          Email = email,
+          PhoneNumber = phoneNumber,
           FirstName = user.FirstName,
           Surname = user.Surname,
           Country = country,
@@ -164,15 +191,22 @@ namespace Yoma.Core.Domain.PartnerSync.Services
     /// </summary>
     private static void ValidateUserProfile(SyncRequestUserAuthentication request)
     {
-      if (request.EntitySyncInfo.Partner != SyncPartner.IXO && string.IsNullOrWhiteSpace(request.Email)) return;
-
       switch (request.EntitySyncInfo.Partner)
       {
-        case SyncPartner.Alison when request.UserSyncInfo?.IsLinked != true:
+        case SyncPartner.Alison:
+          if (string.IsNullOrWhiteSpace(request.Email) || request.UserSyncInfo?.IsLinked == true) return;
+          break;
         case SyncPartner.IXO:
           break;
-        default:
+        case SyncPartner.Umuzi:
           return;
+        case SyncPartner.SAYouth:
+        case SyncPartner.Jobberman:
+        case SyncPartner.JobJack:
+          throw new NotSupportedException($"User authentication profile rules are not defined for partner '{request.EntitySyncInfo.Partner}'");
+
+        default:
+          throw new NotSupportedException($"Partner '{request.EntitySyncInfo.Partner}' is not supported");
       }
 
       var errors = new List<ValidationFailure>();

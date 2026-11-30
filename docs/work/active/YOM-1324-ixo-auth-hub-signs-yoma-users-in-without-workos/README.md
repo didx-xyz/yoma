@@ -26,6 +26,20 @@ Remove the API's legacy email-only skip without changing the existing payload: Y
 already sent as `profile.mobile`. Implementation and Stage acceptance are tracked in the feature below.
 This follow-up does not change Keycloak, Helm, credentials or the existing environment gates.
 
+### Verified-contact follow-up
+
+PR #2052 deployed to Stage; IXO confirmed email sign-in and then requested a phone-confirmation flag.
+Adrian proposed a different contract: include only verified contacts, omit each unconfirmed contact,
+and require at least one verified email or phone. Michael subsequently accepted this matrix and the
+no-flag contract on 2026-11-30. Omitted contacts may be absent or null; mobile must use E.164 with a
+leading `+`. IXO is updating its test endpoint; deployment readiness and end-to-end acceptance still
+need confirmation. No confirmation fields are added.
+
+The domain owns contact eligibility; IXO infrastructure omits null `profile.email` / `profile.mobile`.
+`profile.userId` and `profile.username` remain unchanged identity metadata, not assertions of contact
+verification. IXO must use the verified contact fields, not infer ownership from `username`.
+Alison retains email-only authentication rules; Umuzi retains its ID-only correlation redirect.
+
 ## Out of Scope (whole epic)
 
 - Switching off `ixo-webos`. IXO tells us when.
