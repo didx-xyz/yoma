@@ -159,12 +159,12 @@ namespace Yoma.Core.Domain.PartnerSync.Services
 
     /// <summary>
     /// Validates only fields required by the selected partner authentication path, not general
-    /// Yoma onboarding. Email-less redirects remain supported; linked Alison login needs no
-    /// registration profile. Partners without these requirements retain their current behaviour.
+    /// Yoma onboarding. IXO hand-off requires the profile even without email; email-less Alison
+    /// redirects and linked Alison login need no registration profile.
     /// </summary>
     private static void ValidateUserProfile(SyncRequestUserAuthentication request)
     {
-      if (string.IsNullOrWhiteSpace(request.Email)) return;
+      if (request.EntitySyncInfo.Partner != SyncPartner.IXO && string.IsNullOrWhiteSpace(request.Email)) return;
 
       switch (request.EntitySyncInfo.Partner)
       {

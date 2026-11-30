@@ -31,6 +31,7 @@ protection in the custom-field domain after provider upsert. Shared rules are in
 
 ## Tasks
 
+- [x] Investigate child YOM-1325 verification/participant-limit report; record UI save behaviour and API guards in [2026-11-27-a.md](handoffs/2026-11-27-a.md). No product change; actual enforcement claim needs a saved opportunity or reproduction.
 - [x] Add optional `TypeContext` to schema create and response models.
 - [x] Validate Opportunity contexts against the stable Opportunity Type name.
 - [x] Construct and parse two- and three-part schema full names.
