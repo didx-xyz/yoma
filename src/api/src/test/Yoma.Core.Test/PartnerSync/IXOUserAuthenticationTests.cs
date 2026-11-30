@@ -62,6 +62,10 @@ namespace Yoma.Core.Test.PartnerSync
       Assert.Equal("ZA", (string?)profile["country"]);
       Assert.Equal(email?.Trim(), (string?)profile["email"]);
       Assert.Equal(phoneNumber?.Trim(), (string?)profile["mobile"]);
+      if (email == null) Assert.Null(profile.Property("email"));
+      if (phoneNumber == null) Assert.Null(profile.Property("mobile"));
+      Assert.Null(profile.Property("emailConfirmed"));
+      Assert.Null(profile.Property("phoneNumberConfirmed"));
       Assert.Equal("https://jambo.example.test/login?token=test%2Ftoken%3Fvalue&opportunity=opportunity%2F1", result.URL);
       Assert.NotNull(result.UserSyncInfo);
       Assert.Equal(SyncPartner.IXO, result.UserSyncInfo.Partner);

@@ -155,10 +155,10 @@ namespace Yoma.Core.Infrastructure.IXO.PartnerSync.Models
     [JsonProperty("country")]
     public string Country { get; set; } = null!;
 
-    [JsonProperty("email")]
+    [JsonProperty("email", NullValueHandling = NullValueHandling.Ignore)]
     public string? Email { get; set; }
 
-    [JsonProperty("mobile")]
+    [JsonProperty("mobile", NullValueHandling = NullValueHandling.Ignore)]
     public string? Mobile { get; set; }
   }
 
