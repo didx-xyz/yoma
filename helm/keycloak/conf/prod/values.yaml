@@ -92,6 +92,9 @@ config-cli:
     KEYCLOAK_USER: null
     # REALM_YOMA_ADMIN_CLI_SECRET: xxx
     # SMTP_PASSWORD: SG.xxx
+    CLIENT_DIDXME_ASSERTION_ENABLED: "true"
+    CLIENT_DIDXME_ASSERTION_AUDIENCE: https://hub.didx.co.za/iam/realms/consumers
+    CLIENT_DIDXME_ASSERTION_REDIRECT_URI: https://api.yoma.world/identity/assertion-callback
     CLIENT_YOMA_API_URL: https://api.yoma.world
     CLIENT_YOMA_WEB_URL: https://yoma.world
     CLIENT_ATINGI_URL: https://online.atingi.org
