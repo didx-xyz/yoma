@@ -1,10 +1,10 @@
-# Feature: P2E UAT sign-in through the dev B2C tenant
+# Feature: YOM-1331 P2E UAT sign-in through the dev B2C tenant
 
 ## Meta
 
 - **Feature**: Allow the `p2e-global` client to redirect to P2E's dev Azure AD B2C tenant
 - **Epic**: none (partner request from Aapo Kuusela, P2E)
-- **Ticket**: none (Robbie chose no ticket)
+- **Ticket**: [YOM-1331](https://linear.app/didx/issue/YOM-1331/update-p2e-global-uat-redirect-url)
 - **Owner**: Robbie
 - **Areas**: keycloak
 - **Status**: review — PR #2057 open, Stage check and P2E retest owed
@@ -36,5 +36,6 @@ P2E is testing a new release from their UAT, which signs in through their dev B2
 
 ## Links
 
+- Ticket: [YOM-1331](https://linear.app/didx/issue/YOM-1331/update-p2e-global-uat-redirect-url)
 - PRs: [#2057](https://github.com/didx-xyz/yoma/pull/2057)
 - Related: PR #2044 (`ixo-auth-hub` JSON-array redirect URIs)
