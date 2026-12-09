@@ -939,8 +939,7 @@ clients:
     alwaysDisplayInConsole: false
     clientAuthenticatorType: client-secret
     secret: $(env:CLIENT_P2E_GLOBAL_SECRET)
-    redirectUris:
-      - $(env:CLIENT_P2E_GLOBAL_URL_REDIRECT)
+    redirectUris: $(env:CLIENT_P2E_GLOBAL_REDIRECT_URIS)
     webOrigins: []
     notBefore: 0
     bearerOnly: false

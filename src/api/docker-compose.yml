@@ -238,7 +238,7 @@ services:
       CLIENT_MINI_SASS_URL_REDIRECT: "http://localhost:5000/authentication/api/yoma/callback"
       CLIENT_MINI_SASS_SECRET: superSecretMiniSassClientSecret
       CLIENT_P2E_GLOBAL_ENABLED: "true"
-      CLIENT_P2E_GLOBAL_URL_REDIRECT: https://learningpassport.b2clogin.com/learningpassport.onmicrosoft.com/oauth2/authresp
+      CLIENT_P2E_GLOBAL_REDIRECT_URIS: '["https://learningpassport.b2clogin.com/learningpassport.onmicrosoft.com/oauth2/authresp","https://learningpassportdev.b2clogin.com/learningpassportdev.onmicrosoft.com/oauth2/authresp"]'
       CLIENT_P2E_GLOBAL_SECRET: superSecretP2EGlobalClientSecret
       CLIENT_P2E_GREEN_ENABLED: "true"
       CLIENT_P2E_GREEN_URL_REDIRECT: https://green.passport2earning.org/*
