@@ -121,7 +121,7 @@ const MyOpportunitiesCompleted: NextPageWithLayout<{
               icon={<IoCheckmarkCircleOutline />}
               toneClass={TONE.green}
               title="No completions yet"
-              description="Complete an opportunity and once it's verified it shows here, in your Passport and on your CV."
+              description="Complete an opportunity and once it's verified it shows here, in your Credentials and on your CV."
               action={FIND_OPPORTUNITIES}
             />
           )}

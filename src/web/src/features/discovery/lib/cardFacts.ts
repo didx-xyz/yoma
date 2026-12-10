@@ -188,6 +188,47 @@ interface Built {
 
 const same = (value: string): Built => ({ text: value, value });
 
+/** A custom field's chosen option names, by the definition's option keys; none without it. */
+const optionNamesOf = (
+  opportunity: OpportunityInfo,
+  definitions: CustomFieldDefinition[],
+  key: string,
+): string[] => {
+  const definition = definitions.find(
+    (d) => d.key.toLowerCase() === key.toLowerCase(),
+  );
+  if (!definition) return [];
+  const values =
+    (opportunity.customFields ?? []).find(
+      (f) => f.key.toLowerCase() === key.toLowerCase(),
+    )?.values ?? [];
+  return values.flatMap(
+    (value) => definition.options?.find((o) => o.key === value)?.name ?? [],
+  );
+};
+
+/**
+ * A Job's contract in one line — "Permanent · Full-time · 6 months": the employment type names
+ * alone ("Permanent employment" truncated at 390, 2026-10-07), the work schedule joined (BA R19,
+ * 2026-10-21), then the duration. The card's Contract fact and the detail header's Contract
+ * chip (YOM-1330) share it. `null` when none of the three is set.
+ */
+export const jobContractLabel = (
+  opportunity: OpportunityInfo,
+  definitions: CustomFieldDefinition[],
+): string | null => {
+  const names = (key: string) => optionNamesOf(opportunity, definitions, key);
+  const types = names(KEYS.employmentType).join(", ");
+  const schedule = names(KEYS.workSchedule).join(", ");
+  const count = (opportunity.customFields ?? []).find(
+    (f) => f.key.toLowerCase() === KEYS.employmentDuration.toLowerCase(),
+  )?.value;
+  const unit = names(KEYS.employmentDurationUnit)[0];
+  const duration = count && unit ? `${count} ${unit.toLowerCase()}` : null;
+  const text = [types, schedule, duration].filter(Boolean).join(" · ");
+  return text || null;
+};
+
 export function cardFacts(
   opportunity: OpportunityInfo,
   definitions: CustomFieldDefinition[],
@@ -220,15 +261,7 @@ export function cardFacts(
   const build = (kind: CardFactKind): Built | null => {
     switch (kind) {
       case "employment": {
-        // The type names alone ("Permanent"): "Permanent employment" truncated at 390 (2026-10-07).
-        // The work schedule joins it (BA R19, 2026-10-21): "Permanent · Full-time · 6 months".
-        const types = optionNames(KEYS.employmentType).join(", ");
-        const schedule = optionNames(KEYS.workSchedule).join(", ");
-        const count = field(KEYS.employmentDuration)?.value;
-        const unit = optionNames(KEYS.employmentDurationUnit)[0];
-        const duration =
-          count && unit ? `${count} ${unit.toLowerCase()}` : null;
-        const text = [types, schedule, duration].filter(Boolean).join(" · ");
+        const text = jobContractLabel(opportunity, definitions);
         return text ? same(text) : null;
       }
       case "education": {

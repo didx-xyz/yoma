@@ -2,6 +2,7 @@ import Image from "next/image";
 import iconZlto from "public/images/icon-zlto.svg";
 import React, { useEffect, useState } from "react";
 import {
+  IoBriefcaseOutline,
   IoCalendarOutline,
   IoCashOutline,
   IoHourglassOutline,
@@ -14,8 +15,12 @@ import {
 } from "react-icons/io5";
 import type { OpportunityInfo } from "~/api/models/opportunity";
 import { getEngagementConfig } from "~/components/Opportunity/opportunityTypeTheme";
+import { jobContractLabel } from "~/features/discovery/lib/cardFacts";
 import { moneyFactsOf } from "~/features/discovery/lib/money";
-import { useCurrenciesQuery } from "~/hooks/useOpportunityMutations";
+import {
+  useCurrenciesQuery,
+  useOpportunityCustomFieldDefinitionsQuery,
+} from "~/hooks/useOpportunityMutations";
 import type { DetailBadge, DetailBadgeIcon } from "./detailBadges";
 import { detailBadges } from "./detailBadges";
 import { effortLabel } from "./detailFacts";
@@ -31,6 +36,7 @@ import { jumpToDetailSection } from "./detailSectionJump";
 
 const ICON: Record<Exclude<DetailBadgeIcon, "zlto">, React.ElementType> = {
   cash: IoCashOutline,
+  briefcase: IoBriefcaseOutline,
   time: IoTimeOutline,
   remote: IoWifiOutline,
   onsite: IoLocationOutline,
@@ -71,8 +77,13 @@ const ChipIcon: React.FC<{ badge: DetailBadge }> = ({ badge }) => {
 export const DetailFactBadges: React.FC<{
   opportunity: OpportunityInfo;
 }> = ({ opportunity }) => {
-  // The currency lookup the sections below already load (same key), so Pay makes no request.
+  // The currency lookup the sections below already load (same key), so Pay makes no request;
+  // likewise the type's custom-field definitions, which name the Contract options.
   const { data: currencies } = useCurrenciesQuery();
+  const { data: definitions } = useOpportunityCustomFieldDefinitionsQuery(
+    opportunity.type ? [opportunity.type] : null,
+    { enabled: !!opportunity.type },
+  );
   // The youth's clock, after mount: the relative dates and the urgency wait for it (A2.7).
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => setNow(new Date()), []);
@@ -87,6 +98,7 @@ export const DetailFactBadges: React.FC<{
           ? opportunity.engagementType
           : null,
       )?.label ?? null,
+    contract: jobContractLabel(opportunity, definitions ?? []),
   });
   if (badges.length === 0) return null;
 

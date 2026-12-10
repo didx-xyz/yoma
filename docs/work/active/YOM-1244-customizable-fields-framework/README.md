@@ -33,6 +33,7 @@ definitions to the BA-approved set (YOM-1264) without a code change.
 | --- | --- | --- | --- |
 | [Job availability validation](./YOM-1320-bug-availability-end-date-is-validated-against-the-commitment-interval/feature.md) | [YOM-1320](https://linear.app/didx/issue/YOM-1320) | api | review |
 | [Pending submission type protection](./YOM-1312-opportunity-approval-workflow-allowing-changes-to-submitted/feature.md) | [YOM-1312](https://linear.app/didx/issue/YOM-1312) | api | review |
+| [YOM-1330 UAT simplification round](./YOM-1330-yoma-search-filters-shortcut-chips/feature.md) | [YOM-1330](https://linear.app/didx/issue/YOM-1330) | web | review — built 2026-12-09; UAT Fri 12 Dec, Prod Mon 15 Dec |
 
 YOM-1312 blocks opportunity **type changes only** while youth submissions await approval.
 Other edits retain the existing current-opportunity behaviour; no submission snapshot or
