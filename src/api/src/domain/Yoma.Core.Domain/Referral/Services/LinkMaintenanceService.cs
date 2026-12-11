@@ -211,7 +211,7 @@ namespace Yoma.Core.Domain.Referral.Services
     }
 
     /// <summary>
-    /// Action upon program expiration: expires all links and usages associated with the specified programs that are eligible for expiration
+    /// Closes programme links and abandons unclaimed usages. The usage expiry job settles Pending claims completion-first.
     /// </summary>
     public async Task ExpireByProgramId(List<Guid> programIds, ILogger? logger = null)
     {
@@ -242,7 +242,6 @@ namespace Yoma.Core.Domain.Referral.Services
 
         await _linkRepository.Update(items);
         await AbandonLinkUsagesByLinkId(linkIds, logger);
-        await ExpireLinkUsagesByLinkId(linkIds, logger);
 
         scope.Complete();
       });
@@ -362,45 +361,5 @@ namespace Yoma.Core.Domain.Referral.Services
     }
     #endregion
 
-    #region Private Members
-    /// <summary>
-    /// Action upon program expiration: expire all usages with the specified links that are eligible for expiration
-    /// </summary>
-    private async Task ExpireLinkUsagesByLinkId(List<Guid> linkIds, ILogger? logger = null)
-    {
-      if (linkIds == null || linkIds.Count == 0 || linkIds.Any(o => o == Guid.Empty))
-        throw new ArgumentNullException(nameof(linkIds));
-
-      linkIds = [.. linkIds.Distinct()];
-
-      var statusExpiredId = _linkUsageStatusService.GetByName(ReferralLinkUsageStatus.Expired.ToString()).Id;
-      var statusExpirableIds = LinkUsageBackgroundService.Statuses_Expirable.Select(o => _linkUsageStatusService.GetByName(o.ToString()).Id).ToList();
-
-      var totalProcessed = 0;
-
-      while (true)
-      {
-        var items = _linkUsageRepository.Query()
-          .Where(o => linkIds.Contains(o.LinkId) && statusExpirableIds.Contains(o.StatusId))
-          .OrderBy(o => o.Id)
-          .Take(Processing_BatchSize)
-          .ToList();
-
-        if (items.Count == 0) break;
-
-        items.ForEach(o => { o.StatusId = statusExpiredId; o.Status = ReferralLinkUsageStatus.Expired; });
-        await _linkUsageRepository.Update(items);
-
-        totalProcessed += items.Count;
-      }
-
-      if (logger == null || !logger.IsEnabled(LogLevel.Information)) return;
-
-      if (totalProcessed == 0)
-        logger.LogInformation("No expirable link usages found for {LinkCount} link(s)", linkIds.Count);
-      else
-        logger.LogInformation("Expired {Count} link usage(s) across {LinkCount} link(s)", totalProcessed, linkIds.Count);
-    }
-    #endregion
   }
 }

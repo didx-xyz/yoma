@@ -142,7 +142,7 @@ namespace Yoma.Core.Test.Referral.Services
     [Theory]
     [InlineData(null)]
     [InlineData(false)]
-    public async Task ProcessProgress_NotOnboarded_DoesNotProcessOrAward(bool? onboarded)
+    public async Task ProcessProgress_NotOnboardedWithoutPendingClaims_DoesNotAward(bool? onboarded)
     {
       var fixture = new LinkUsageServiceFixture();
       var user = new UserBuilder().Build();
@@ -151,6 +151,7 @@ namespace Yoma.Core.Test.Referral.Services
 
       await fixture.Build().ProcessProgressByUserId(user.Id);
 
+      fixture.LinkUsageRepository.Verify(r => r.Query(), Times.Once);
       fixture.LinkUsageRepository.VerifyNoOtherCalls();
       fixture.RewardService.VerifyNoOtherCalls();
       fixture.TreasuryService.VerifyNoOtherCalls();

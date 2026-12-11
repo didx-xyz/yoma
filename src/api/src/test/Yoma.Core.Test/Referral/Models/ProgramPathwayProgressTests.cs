@@ -107,6 +107,30 @@ namespace Yoma.Core.Test.Referral.Models
       Assert.Null(pathway.DateCompleted);
     }
 
+    [Fact]
+    public void All_DoesNotReportCompletionDateWhenOneRequiredDateIsMissing()
+    {
+      var step = CreateStep(PathwayCompletionRule.All, 2);
+      step.Tasks[1].DateCompleted = null;
+      var pathway = new ProgramPathwayProgress { Rule = PathwayCompletionRule.All, Steps = [step, CreateStep(PathwayCompletionRule.All, 2)] };
+
+      Assert.True(step.Completed);
+      Assert.Null(step.DateCompleted);
+      Assert.True(pathway.Completed);
+      Assert.Null(pathway.DateCompleted);
+    }
+
+    [Fact]
+    public void Any_UsesKnownCompletionWithoutRequiringUnusedAlternatives()
+    {
+      var step = CreateStep(PathwayCompletionRule.Any, 2);
+      step.Tasks[1].DateCompleted = null;
+      var pathway = new ProgramPathwayProgress { Rule = PathwayCompletionRule.Any, Steps = [step, CreateStep(PathwayCompletionRule.All, 0)] };
+
+      Assert.Equal(FirstCompletion, step.DateCompleted);
+      Assert.Equal(FirstCompletion, pathway.DateCompleted);
+    }
+
     private static ProgramPathwayStepProgress CreateStep(PathwayCompletionRule rule, int completedCount)
     {
       return new ProgramPathwayStepProgress

@@ -33,6 +33,12 @@ namespace Yoma.Core.Domain.Referral.Models
 
     public int? ProgramCompletionWindowInDays { get; set; }
 
+    [JsonIgnore]
+    public Guid ProgramStatusId { get; set; }
+
+    [JsonIgnore]
+    public ProgramStatus ProgramStatus { get; set; }
+
     public DateTimeOffset? ProgramDateEnd { get; set; }
 
     public Guid? ProgramImageId { get; set; }

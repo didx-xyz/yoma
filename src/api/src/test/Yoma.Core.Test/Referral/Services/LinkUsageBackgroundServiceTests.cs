@@ -19,6 +19,43 @@ namespace Yoma.Core.Test.Referral.Services
   public class LinkUsageBackgroundServiceTests
   {
     [Fact]
+    public async Task Expiration_RechecksOnlyDueOrClosedClaims_WithoutWritingStatuses()
+    {
+      var fixture = new Fixture();
+      var overdue = new ReferralLinkUsageBuilder().WithDateClaimed(DateTimeOffset.UtcNow.AddDays(-32)).Build();
+      var ended = new ReferralLinkUsageBuilder().WithProgramDateEnd(DateTimeOffset.UtcNow.AddDays(-1)).Build();
+      var closed = new ReferralLinkUsageBuilder().WithProgramCompletionWindowInDays(null).Build();
+      closed.ProgramStatusId = LookupBuilder.ProgramStatusExpiredId;
+      fixture.Items.AddRange([overdue, ended, closed, new ReferralLinkUsageBuilder().Build(),
+        new ReferralLinkUsageBuilder().WithDateClaimed(DateTimeOffset.UtcNow.AddDays(-32)).WithStatus(ReferralLinkUsageStatus.Completed).Build(),
+        new ReferralLinkUsageBuilder().WithUserId(overdue.UserId).WithDateClaimed(DateTimeOffset.UtcNow.AddDays(-32)).Build()]);
+      fixture.Lock.Setup(s => s.TryAcquireLockAsync(It.IsAny<string>(), It.IsAny<TimeSpan>(), It.IsAny<string>())).ReturnsAsync(true);
+
+      await fixture.Build().ProcessExpiration();
+
+      Assert.Equal(new[] { overdue.UserId, ended.UserId, closed.UserId }.OrderBy(id => id), fixture.UsersProcessed);
+      Assert.Equal(3, fixture.ScopesDisposed);
+      fixture.Repository.Verify(r => r.Update(It.IsAny<ReferralLinkUsage>()), Times.Never);
+      fixture.Repository.Verify(r => r.Update(It.IsAny<List<ReferralLinkUsage>>()), Times.Never);
+      fixture.Lock.Verify(s => s.ReleaseLockAsync("referral_link_usage_process_expiration", It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Expiration_FailedUserDoesNotRepeatOrStopOtherUsers()
+    {
+      var fixture = new Fixture();
+      var failed = new ReferralLinkUsageBuilder().WithDateClaimed(DateTimeOffset.UtcNow.AddDays(-32)).Build();
+      fixture.Items.AddRange([failed, new ReferralLinkUsageBuilder().WithDateClaimed(DateTimeOffset.UtcNow.AddDays(-32)).Build()]);
+      fixture.Lock.Setup(s => s.TryAcquireLockAsync(It.IsAny<string>(), It.IsAny<TimeSpan>(), It.IsAny<string>())).ReturnsAsync(true);
+      fixture.Process = userId => userId == failed.UserId ? Task.FromException(new InvalidOperationException("Synthetic failure")) : Task.CompletedTask;
+
+      await fixture.Build().ProcessExpiration();
+
+      Assert.Equal(2, fixture.UsersProcessed.Count);
+      Assert.Equal(2, fixture.ScopesDisposed);
+    }
+
+    [Fact]
     public void PendingProgress_InterfaceJobDisablesAutomaticExceptionRetries()
     {
       var job = Job.FromExpression<ILinkUsageBackgroundService>(s => s.ProcessPendingProgress(CancellationToken.None));
@@ -218,8 +255,14 @@ namespace Yoma.Core.Test.Referral.Services
 
       public LinkUsageBackgroundService Build() => new(
         Mock.Of<ILogger<LinkUsageBackgroundService>>(),
-        Options.Create(new ScheduleJobOptions { DefaultScheduleMaxIntervalInHours = 1, DistributedLockDurationBufferInMinutes = 5 }),
-        _scopeFactory.Object, Lock.Object, MockLookupServices.CreateLinkUsageStatusService().Object, Repository.Object);
+        Options.Create(new ScheduleJobOptions
+        {
+          DefaultScheduleMaxIntervalInHours = 1,
+          DistributedLockDurationBufferInMinutes = 5,
+          ReferralLinkUsageExpirationScheduleBatchSize = 1
+        }),
+        _scopeFactory.Object, Lock.Object, MockLookupServices.CreateLinkUsageStatusService().Object,
+        MockLookupServices.CreateProgramStatusService().Object, Repository.Object);
 
       public void VerifyReleased()
       {
