@@ -255,8 +255,12 @@ namespace Yoma.Core.Test.Referral.Services
 
       public LinkUsageBackgroundService Build() => new(
         Mock.Of<ILogger<LinkUsageBackgroundService>>(),
-        Options.Create(new ScheduleJobOptions { DefaultScheduleMaxIntervalInHours = 1, DistributedLockDurationBufferInMinutes = 5,
-          ReferralLinkUsageExpirationScheduleBatchSize = 1 }),
+        Options.Create(new ScheduleJobOptions
+        {
+          DefaultScheduleMaxIntervalInHours = 1,
+          DistributedLockDurationBufferInMinutes = 5,
+          ReferralLinkUsageExpirationScheduleBatchSize = 1
+        }),
         _scopeFactory.Object, Lock.Object, MockLookupServices.CreateLinkUsageStatusService().Object,
         MockLookupServices.CreateProgramStatusService().Object, Repository.Object);
 

@@ -6,7 +6,7 @@
 - **Epic**: [Standalone hotfix](../README.md)
 - **Owner**: Adrian
 - **Areas**: api
-- **Status**: review — clean restart verified locally; uncommitted
+- **Status**: review — locally committed; formatting follow-up awaiting commit/push
 - **Started**: 2026-12-09
 
 ## Problem / Goal
@@ -30,7 +30,7 @@ Complete eligible Pending claims before expiring the remainder. Already-terminal
 - [x] Reuse existing deadline and pathway-date calculations.
 - [x] Add focused regression coverage for timely/late completion, closed programmes, terminal claims, missing required dates and expiry dispatch.
 - [x] Finish verification and handoff.
-- [ ] Adrian reviews the replacement diff.
+- [x] Adrian reviews the replacement diff.
 - [ ] Commit/push, release, integrate into master, then separately review and apply historical recovery.
 
 ## Decisions
