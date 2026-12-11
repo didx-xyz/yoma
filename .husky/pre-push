@@ -2,6 +2,30 @@
 
 set -e
 
+# Git supplies one local/remote ref pair per pushed ref on stdin. Compare that
+# range, not origin/master: hotfixes based on current must not include branch drift.
+remote_name="${1:-origin}"
+changed_files=""
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  # Deleting a remote ref does not introduce files to validate.
+  [[ "$local_sha" =~ ^0+$ ]] && continue
+
+  if [[ "$remote_sha" =~ ^0+$ ]]; then
+    # A new branch has no remote tip. Inspect commits not already on this remote.
+    commits=$(git rev-list "$local_sha" --not --remotes="$remote_name")
+    files=""
+    if [[ -n "$commits" ]]; then
+      files=$(git diff-tree --no-commit-id --name-only --root -r -m --stdin <<< "$commits")
+    fi
+  else
+    # Existing branches, including force pushes, must validate the resulting diff.
+    files=$(git diff --name-only "$remote_sha" "$local_sha")
+  fi
+
+  changed_files+=$'\n'"$files"
+done
+
 # Function to check if a file path matches a pattern
 match_pattern() {
   [[ $1 == $2 ]] && return 0
@@ -14,17 +38,14 @@ run_command_for_changes() {
   local directory="$1"
   local command="$2"
 
-  # Get the list of changed files
-  changed_files=$(git diff --name-only origin/master)
-
   # Iterate through changed files and run the command if a match is found
-  for file in $changed_files; do
+  while IFS= read -r file; do
     if match_pattern "$file" "$directory"; then
       echo "Running command '$command' in directory '$directory'"
       (cd "$directory" && eval "$command")
       break
     fi
-  done
+  done <<< "$changed_files"
 }
 
 # Check for changes in src/api and run dotnet format command

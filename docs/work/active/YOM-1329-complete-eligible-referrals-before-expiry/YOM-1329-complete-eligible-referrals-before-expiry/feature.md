@@ -6,7 +6,7 @@
 - **Epic**: [Standalone hotfix](../README.md)
 - **Owner**: Adrian
 - **Areas**: api
-- **Status**: review — locally committed; formatting follow-up awaiting commit/push
+- **Status**: review — locally committed; pre-push hook follow-up awaiting commit/push
 - **Started**: 2026-12-09
 
 ## Problem / Goal
@@ -49,6 +49,7 @@ Complete eligible Pending claims before expiring the remainder. Already-terminal
 - 2026-12-11 database review: Use the existing execution-strategy `clearTrackedChanges` option for each claim transaction, as with CSV rollback probes. A synthetic transient failure after reward scheduling reproduced stale tracked state on automatic replay without this option; replay passes with it enabled.
 - Acquire the claim row lock through an ID-only query, then load its joined state within the same transaction. The PostgreSQL overlap check reproduced a joined locking read returning no result after waiting on another worker's status update. The root lock followed by a fresh read allows the existing terminal-state guard to skip that claim safely.
 - 2026-12-11 pre-commit package review requested by Adrian: update compatible stable packages while retaining net10.0 and CsvHelper 33.1.0. Keep Microsoft framework packages at 10.0.16, Npgsql EF at 10.0.4 and Serilog.AspNetCore at 10.0.0. Swashbuckle 11 was tested during restore but rejected because its OpenAPI 3.x dependency conflicts with Microsoft.AspNetCore.OpenApi 10's OpenAPI 2.x range; retain the existing 10.3.1 set rather than force an override. See the handover for the final package set and security audit.
+- 2026-12-11 push follow-up: the shared pre-push hook compared against origin/master, so current-based API hotfixes incorrectly triggered web lint for branch drift. Read Git's pushed ref pairs instead: compare existing remote/local tips, or inspect commits not already on that remote for a new branch. Keep API formatting and web lint mandatory for their actual outgoing changes; do not disable Husky or change the machine's tooling to conceal the incorrect comparison.
 
 ## Recovery
 
