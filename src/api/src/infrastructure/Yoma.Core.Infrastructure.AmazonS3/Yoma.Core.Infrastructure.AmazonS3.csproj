@@ -11,8 +11,8 @@
   </ItemGroup>
 
   <ItemGroup>
-	<PackageReference Include="AWSSDK.Extensions.NETCore.Setup" Version="4.1.0.3" />
-	<PackageReference Include="AWSSDK.S3" Version="4.1.3" />
-	<PackageReference Include="tusdotnet" Version="2.12.0" />
+	<PackageReference Include="AWSSDK.Extensions.NETCore.Setup" Version="4.1.0.7" />
+	<PackageReference Include="AWSSDK.S3" Version="4.1.4.3" />
+	<PackageReference Include="tusdotnet" Version="2.13.0" />
   </ItemGroup>
 </Project>

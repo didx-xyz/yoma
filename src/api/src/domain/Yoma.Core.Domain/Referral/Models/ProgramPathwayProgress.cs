@@ -16,11 +16,11 @@ namespace Yoma.Core.Domain.Referral.Models
       || (Rule == PathwayCompletionRule.Any ? StepsCompleted > 0 : StepsCompleted == StepsTotal);
 
     public DateTimeOffset? DateCompleted =>
-    !Completed
+    !Completed || (Rule == PathwayCompletionRule.All && Steps.Any(t => !t.DateCompleted.HasValue))
       ? null
       : Rule == PathwayCompletionRule.Any
           ? Steps.Where(t => t.Completed && t.DateCompleted.HasValue).Min(t => t.DateCompleted)
-          : Steps.Where(t => t.Completed && t.DateCompleted.HasValue).Max(t => t.DateCompleted);
+          : Steps.Max(t => t.DateCompleted);
 
     public int StepsTotal => Steps.Count;
 
@@ -77,11 +77,11 @@ namespace Yoma.Core.Domain.Referral.Models
       || (Rule == PathwayCompletionRule.Any ? TasksCompleted > 0 : TasksCompleted == TasksTotal);
 
     public DateTimeOffset? DateCompleted =>
-      !Completed
+      !Completed || (Rule == PathwayCompletionRule.All && Tasks.Any(t => !t.DateCompleted.HasValue))
         ? null
         : Rule == PathwayCompletionRule.Any
             ? Tasks.Where(t => t.Completed && t.DateCompleted.HasValue).Min(t => t.DateCompleted)
-            : Tasks.Where(t => t.Completed && t.DateCompleted.HasValue).Max(t => t.DateCompleted);
+            : Tasks.Max(t => t.DateCompleted);
 
     public int TasksTotal => Tasks.Count;
 

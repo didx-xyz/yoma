@@ -31,6 +31,8 @@ namespace Yoma.Core.Infrastructure.Database.Referral.Repositories
         ProgramDescription = entity.Program.Description,
         ProgramCompletionWindowInDays = entity.Program.CompletionWindowInDays,
         ProgramDateEnd = entity.Program.DateEnd,
+        ProgramStatusId = entity.Program.StatusId,
+        ProgramStatus = Enum.Parse<Domain.Referral.ProgramStatus>(entity.Program.Status.Name, true),
         ProgramImageId = entity.Program.ImageId,
         ProgramImageStorageType = entity.Program.Image == null ? null : Enum.Parse<StorageType>(entity.Program.Image.StorageType, true),
         ProgramImageLogoKey = entity.Program.Image == null ? null : entity.Program.Image.Key,

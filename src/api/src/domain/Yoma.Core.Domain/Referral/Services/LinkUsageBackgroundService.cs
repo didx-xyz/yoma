@@ -20,6 +20,7 @@ namespace Yoma.Core.Domain.Referral.Services
     private readonly IServiceScopeFactory _scopeFactory;
 
     private readonly ILinkUsageStatusService _linkUsageStatusService;
+    private readonly IProgramStatusService _programStatusService;
     private readonly IDistributedLockService _distributedLockService;
     private readonly IHostApplicationLifetime _applicationLifetime;
 
@@ -38,6 +39,7 @@ namespace Yoma.Core.Domain.Referral.Services
 
       IDistributedLockService distributedLockService,
       ILinkUsageStatusService linkUsageStatusService,
+      IProgramStatusService programStatusService,
 
       IRepositoryBatched<ReferralLinkUsage> linkUsageRepository,
       IHostApplicationLifetime applicationLifetime)
@@ -49,6 +51,7 @@ namespace Yoma.Core.Domain.Referral.Services
       _distributedLockService = distributedLockService ?? throw new ArgumentNullException(nameof(distributedLockService));
       _applicationLifetime = applicationLifetime ?? throw new ArgumentNullException(nameof(applicationLifetime));
       _linkUsageStatusService = linkUsageStatusService ?? throw new ArgumentNullException(nameof(linkUsageStatusService));
+      _programStatusService = programStatusService ?? throw new ArgumentNullException(nameof(programStatusService));
 
       _linkUsageRepository = linkUsageRepository ?? throw new ArgumentNullException(nameof(linkUsageRepository));
     }
@@ -147,45 +150,47 @@ namespace Yoma.Core.Domain.Referral.Services
 
         if (_logger.IsEnabled(LogLevel.Information)) _logger.LogInformation("Processing link usage expiration");
 
-        var statusExpiredId = _linkUsageStatusService.GetByName(ReferralLinkUsageStatus.Expired.ToString()).Id;
-        var statusExpirableIds = Statuses_Expirable.Select(o => _linkUsageStatusService.GetByName(o.ToString()).Id).ToList();
+        var statusPendingId = _linkUsageStatusService.GetByName(ReferralLinkUsageStatus.Pending.ToString()).Id;
+        var statusProgramExpiredId = _programStatusService.GetByName(ProgramStatus.Expired.ToString()).Id;
 
+        // Snapshot candidates once. The normal processor rechecks Pending status under its locks.
+        var userIds = _linkUsageRepository.Query()
+          .Where(o => o.StatusId == statusPendingId
+            && (o.ProgramStatusId == statusProgramExpiredId || o.ProgramDateEnd <= dateTimeNow
+              || (o.DateClaimed.HasValue && o.ProgramCompletionWindowInDays.HasValue
+                && o.DateClaimed.Value.AddDays(o.ProgramCompletionWindowInDays.Value) <= dateTimeNow)))
+          .Select(o => o.UserId)
+          .Distinct()
+          .OrderBy(o => o)
+          .ToList();
+
+        var offset = 0;
         while (executeUntil > DateTimeOffset.UtcNow)
         {
           job.ThrowIfStopping();
-          var now = DateTimeOffset.UtcNow;
+          var batch = userIds.Skip(offset).Take(_scheduleJobOptions.ReferralLinkUsageExpirationScheduleBatchSize).ToList();
+          if (batch.Count == 0) break;
 
-          var items = _linkUsageRepository.Query().Where(o =>
-            statusExpirableIds.Contains(o.StatusId) &&
-            o.ProgramCompletionWindowInDays.HasValue)
-            .OrderBy(o => o.DateClaimed ?? DateTimeOffset.MaxValue)
-            .Take(_scheduleJobOptions.ReferralLinkUsageExpirationScheduleBatchSize)
-            .ToList();
-
-          if (items.Count == 0) break;
-
-          var itemsToExpire = new List<ReferralLinkUsage>();
-
-          items.ForEach(o =>
+          foreach (var userId in batch)
           {
-            if (!o.DateClaimed.HasValue)
-              throw new DataInconsistencyException($"Expected DateClaimed to have value for expirable LinkUsage '{o.Id}' but it is null");
+            job.ThrowIfStopping();
 
-            if (o.DateClaimed <= now.AddDays(-o.ProgramCompletionWindowInDays!.Value))
+            try
             {
-              o.StatusId = statusExpiredId;
-              o.Status = ReferralLinkUsageStatus.Expired;
-              itemsToExpire.Add(o);
-
-              if (_logger.IsEnabled(LogLevel.Information)) _logger.LogInformation(
-                "Expiring LinkUsage '{LinkUsageId}' (claimed {DateClaimed:yyyy-MM-dd}, window {WindowDays} days, program {ProgramId}, link {LinkId})",
-                o.Id, o.DateClaimed, o.ProgramCompletionWindowInDays, o.ProgramId, o.LinkId);
+              await using var scope = _scopeFactory.CreateAsyncScope();
+              var service = scope.ServiceProvider.GetRequiredService<ILinkUsageService>();
+              await service.ProcessProgressByUserId(userId);
             }
-          });
+            catch (Exception ex)
+            {
+              job.ThrowIfStopping(ex);
 
-          if (itemsToExpire.Count == 0) break;
+              if (_logger.IsEnabled(LogLevel.Error)) _logger.LogError(ex,
+                "Failed to settle expiring referral claims for user {UserId}", userId);
+            }
+          }
 
-          await _linkUsageRepository.Update(itemsToExpire);
+          offset += batch.Count;
 
           if (executeUntil <= DateTimeOffset.UtcNow) break;
         }
