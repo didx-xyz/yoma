@@ -483,17 +483,10 @@ namespace Yoma.Core.Domain.Referral.Services
 
       var user = _userService.GetById(userId, false, false);
 
-      if (user.YoIDOnboarded != true)
-      {
-        if (_logger.IsEnabled(LogLevel.Information)) _logger.LogInformation("Referral progress: user {UserId} not YoIDOnboarded; skipping", user.Id);
-        return;
-      }
-
       // Business rule (current): one usage per program (DB-enforced); also a single claim across all programs (may change later)
       var statusPendingId = _linkUsageStatusService.GetByName(ReferralLinkUsageStatus.Pending.ToString()).Id;
       var statusCompletedId = _linkUsageStatusService.GetByName(ReferralLinkUsageStatus.Completed.ToString()).Id;
       var statusExpiredId = _linkUsageStatusService.GetByName(ReferralLinkUsageStatus.Expired.ToString()).Id;
-      var statusExpirableIds = LinkUsageBackgroundService.Statuses_Expirable.Select(o => _linkUsageStatusService.GetByName(o.ToString()).Id).ToList();
 
       var lockKey = $"{Key_Prefix}:{user.Id}";
       var lockDuration = TimeSpan.FromSeconds(_appSettings.DistributedLockReferralProgressDurationInSeconds);
@@ -515,21 +508,17 @@ namespace Yoma.Core.Domain.Referral.Services
 
         if (_logger.IsEnabled(LogLevel.Information)) _logger.LogInformation("Referral progress: processing {Count} pending usages for user {UserId}", pendingUsageIds.Count, user.Id);
 
-        var now = DateTimeOffset.UtcNow;
-
         foreach (var usageId in pendingUsageIds)
         {
-          // Process each usage independently; a broken row must not abort the batch
           await _executionStrategyService.ExecuteInExecutionStrategyAsync(async () =>
           {
             using var scope = TransactionScopeHelper.CreateReadCommitted(TransactionScopeOption.RequiresNew);
 
-            var myUsage = _linkUsageRepository.Query(LockMode.Wait).Single(o => o.Id == usageId);
+            // Lock the root row first, then read joined state after any competing worker has committed.
+            _linkUsageRepository.Query(LockMode.Wait).Where(o => o.Id == usageId).Select(o => o.Id).Single();
+            var myUsage = _linkUsageRepository.Query().Single(o => o.Id == usageId);
 
-            if (!myUsage.DateClaimed.HasValue)
-              throw new DataInconsistencyException($"Expected DateClaimed to have value for pending LinkUsage '{myUsage.Id}' but it is null");
-
-            if (myUsage.Status != ReferralLinkUsageStatus.Pending) //state change between fetching the worklist and processing
+            if (myUsage.Status != ReferralLinkUsageStatus.Pending)
             {
               if (_logger.IsEnabled(LogLevel.Information)) _logger.LogInformation("Referral progress: skipping LinkUsage '{LinkUsageId}' with status '{Status}'", myUsage.Id, myUsage.Status);
 
@@ -537,33 +526,52 @@ namespace Yoma.Core.Domain.Referral.Services
               return;
             }
 
-            // Fallback completion window check (see LinkUsageBackgroundService.ProcessExpiration); if elapsed expire the usage and continue
-            if (statusExpirableIds.Contains(myUsage.StatusId)
-              && myUsage.ProgramCompletionWindowInDays.HasValue && myUsage.DateClaimed <= now.AddDays(-myUsage.ProgramCompletionWindowInDays.Value))
-            {
-              myUsage.StatusId = statusExpiredId;
-              myUsage.Status = ReferralLinkUsageStatus.Expired;
-              myUsage = await _linkUsageRepository.Update(myUsage);
-
-              if (_logger.IsEnabled(LogLevel.Information)) _logger.LogInformation("Referral progress: Expiring LinkUsage '{LinkUsageId}' (claimed {DateClaimed:yyyy-MM-dd}, window {WindowDays} days, program {ProgramId}, link {LinkId})",
-                myUsage.Id, myUsage.DateClaimed, myUsage.ProgramCompletionWindowInDays, myUsage.ProgramId, myUsage.LinkId);
-
-              scope.Complete();
-              return;
-            }
-
-            // Evaluate pathway completion
-            var usageProgress = ToInfoParseProgress(myUsage, true);
-            if (usageProgress.EffectiveCompleted != true)
-            {
-              if (_logger.IsEnabled(LogLevel.Debug)) _logger.LogDebug("Referral progress: usage {UsageId} not completed yet; skipping", myUsage.Id);
-
-              scope.Complete();
-              return;
-            }
+            if (!myUsage.DateClaimed.HasValue)
+              throw new DataInconsistencyException($"Expected DateClaimed to have value for pending LinkUsage '{myUsage.Id}' but it is null");
 
             var program = _programService.GetById(myUsage.ProgramId, false, false, LockMode.Wait);
             var link = _linkService.GetById(myUsage.LinkId, false, false, false, false, false, LockMode.Wait);
+            myUsage.ProgramCompletionWindowInDays = program.CompletionWindowInDays;
+            myUsage.ProgramDateEnd = program.DateEnd;
+
+            var now = DateTimeOffset.UtcNow;
+            var deadline = myUsage.DateCompleteBy;
+            var expired = deadline <= now || program.Status == ProgramStatus.Expired || link.Status == ReferralLinkStatus.Expired;
+            var completed = false;
+
+            if (myUsage.UserYoIDOnboarded == true)
+            {
+              var progress = ToInfoParseProgress(myUsage, true);
+              completed = progress.EffectiveCompleted == true;
+
+              // Delayed processing uses when requirements were met, not when this worker ran.
+              if (completed && deadline <= now)
+              {
+                var completedAt = user.DateYoIDOnboarded ?? myUsage.DateClaimed.Value;
+                if (program.PathwayRequired)
+                  completedAt = DateTimeHelper.Max(completedAt, progress.Pathway!.DateCompleted
+                    ?? throw new DataInconsistencyException($"Missing completion date for pathway '{progress.Pathway.Id}'"));
+
+                completed = completedAt <= deadline;
+              }
+            }
+
+            if (!completed)
+            {
+              if (expired)
+              {
+                myUsage.StatusId = statusExpiredId;
+                myUsage.Status = ReferralLinkUsageStatus.Expired;
+                await _linkUsageRepository.Update(myUsage);
+
+                if (_logger.IsEnabled(LogLevel.Information)) _logger.LogInformation(
+                  "Referral progress: expired usage {UsageId}; requirements not completed by {Deadline}", myUsage.Id, deadline);
+              }
+
+              scope.Complete();
+              return;
+            }
+
             var treasury = _treasuryService.Get(LockMode.Wait);
             await _treasuryService.EnsureCurrentFinancialYear(treasury);
 
@@ -612,10 +620,8 @@ namespace Yoma.Core.Domain.Referral.Services
                 break;
 
               case ProgramStatus.Expired:
-                // By cascade, link+usage should already be expired
-                throw new DataInconsistencyException(
-                  $"Program {program.Id} is Expired but usage {myUsage.Id} is still Pending and link {link.Id} has status {link.Status}. " +
-                  $"Expected cascade: link Expired and usage Expired");
+                // Timely completion was established above; closure must not discard it.
+                break;
 
               default:
                 throw new InvalidOperationException($"Unsupported program status: {program.Status}");
@@ -652,10 +658,8 @@ namespace Yoma.Core.Domain.Referral.Services
                 break;
 
               case ReferralLinkStatus.Expired:
-                // By cascade, usage should already be expired
-                throw new DataInconsistencyException(
-                  $"Link {link.Id} is Expired but usage {myUsage.Id} is still Pending under program {program.Id}. " +
-                  $"Expected cascade: usage Expired");
+                // Timely completion was established above; closure must not discard it.
+                break;
 
               default:
                 throw new InvalidOperationException($"Unsupported link status: {link.Status}");
@@ -817,7 +821,7 @@ namespace Yoma.Core.Domain.Referral.Services
             await SendNotification(NotificationType.ReferralUsage_Completion, program, link, myUsage);
 
             scope.Complete();
-          });
+          }, true);
         }
       });
     }

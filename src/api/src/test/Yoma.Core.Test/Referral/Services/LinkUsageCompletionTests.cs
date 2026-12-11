@@ -1,6 +1,7 @@
 using Moq;
 using Xunit;
 using Yoma.Core.Domain.Core;
+using Yoma.Core.Domain.Core.Exceptions;
 using Yoma.Core.Domain.Referral;
 using Yoma.Core.Domain.Referral.Models;
 using Yoma.Core.Domain.Reward;
@@ -34,6 +35,7 @@ namespace Yoma.Core.Test.Referral.Services
       Assert.Equal(10m, usage.ZltoRewardReferee);
       Assert.Equal(20m, usage.ZltoRewardReferrer);
       fixture.LinkUsageRepository.Verify(r => r.Update(usage), Times.Once);
+      fixture.ExecutionStrategyService.Verify(s => s.ExecuteInExecutionStrategyAsync(It.IsAny<Func<Task>>(), true), Times.Once);
       fixture.ProgramService.Verify(s => s.ProcessCompletion(program, 30m), Times.Once);
       fixture.LinkService.Verify(s => s.ProcessCompletion(program, link, 30m), Times.Once);
       fixture.TreasuryService.Verify(s => s.ZltoRewardAwarded(It.IsAny<Domain.Treasury.Models.Treasury>(), 30m), Times.Once);
@@ -91,7 +93,7 @@ namespace Yoma.Core.Test.Referral.Services
     public async Task ProcessProgress_PendingPastWindow_ExpiresWithoutAwarding()
     {
       var (fixture, usage, _, _) = CreateFixture(PathwayCompletionRule.Any, PathwayCompletionRule.Any, false);
-      usage.DateClaimed = DateTimeOffset.UtcNow.AddDays(-31);
+      usage.DateClaimed = DateTimeOffset.UtcNow.AddDays(-32);
 
       await fixture.Build().ProcessProgressByUserId(usage.UserId);
 
@@ -99,6 +101,156 @@ namespace Yoma.Core.Test.Referral.Services
       fixture.LinkUsageRepository.Verify(r => r.Update(usage), Times.Once);
       fixture.RewardService.VerifyNoOtherCalls();
       fixture.TreasuryService.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData(-1, false, ReferralLinkUsageStatus.Completed)]
+    [InlineData(0, false, ReferralLinkUsageStatus.Completed)]
+    [InlineData(1, false, ReferralLinkUsageStatus.Expired)]
+    [InlineData(-1, true, ReferralLinkUsageStatus.Completed)]
+    [InlineData(1, true, ReferralLinkUsageStatus.Expired)]
+    public async Task ProcessProgress_CompletionPrecedesExpiry_UsingExistingDeadline(int seconds, bool programmeClosed, ReferralLinkUsageStatus expected)
+    {
+      var (fixture, usage, program, link) = CreateFixture(PathwayCompletionRule.All, PathwayCompletionRule.All, true);
+      usage.DateClaimed = DateTimeOffset.UtcNow.AddDays(-32);
+      var deadline = usage.DateCompleteBy!.Value;
+      SetCompletionDates(fixture, usage, program, deadline.AddSeconds(seconds));
+      if (programmeClosed)
+      {
+        program.Status = ProgramStatus.Expired;
+        link.Status = ReferralLinkStatus.Expired;
+      }
+      var service = fixture.Build();
+
+      await service.ProcessProgressByUserId(usage.UserId);
+      await service.ProcessProgressByUserId(usage.UserId);
+
+      Assert.Equal(expected, usage.Status);
+      fixture.LinkUsageRepository.Verify(r => r.Update(usage), Times.Once);
+      fixture.RewardService.Verify(s => s.ScheduleTransaction(It.IsAny<Guid>(), RewardTransactionEntityType.ReferralLinkUsage,
+        usage.Id, It.IsAny<decimal>()), Times.Exactly(expected == ReferralLinkUsageStatus.Completed ? 2 : 0));
+    }
+
+    [Theory]
+    [InlineData(PathwayCompletionRule.Any, PathwayCompletionRule.Any, ReferralLinkUsageStatus.Completed)]
+    [InlineData(PathwayCompletionRule.Any, PathwayCompletionRule.All, ReferralLinkUsageStatus.Completed)]
+    [InlineData(PathwayCompletionRule.All, PathwayCompletionRule.Any, ReferralLinkUsageStatus.Completed)]
+    [InlineData(PathwayCompletionRule.All, PathwayCompletionRule.All, ReferralLinkUsageStatus.Expired)]
+    public async Task ProcessProgress_DeadlineUsesModelAnyAllCompletionDates(PathwayCompletionRule pathwayRule, PathwayCompletionRule stepRule, ReferralLinkUsageStatus expected)
+    {
+      var (fixture, usage, program, _) = CreateFixture(pathwayRule, stepRule, true);
+      usage.DateClaimed = DateTimeOffset.UtcNow.AddDays(-32);
+      var deadline = usage.DateCompleteBy!.Value;
+      SetCompletionDates(fixture, usage, program, deadline.AddHours(-1));
+      fixture.MyOpportunityService.Setup(s => s.GetVerificationStatus(program.Pathway!.Steps![0].Tasks![1].Opportunity!.Id, usage.UserId))
+        .Returns(new Domain.MyOpportunity.Models.MyOpportunityResponseVerifyStatus
+        { Status = Domain.MyOpportunity.VerificationStatus.Completed, DateCompleted = deadline.AddSeconds(1) });
+
+      await fixture.Build().ProcessProgressByUserId(usage.UserId);
+
+      Assert.Equal(expected, usage.Status);
+    }
+
+    [Fact]
+    public async Task ProcessProgress_MissingRequiredCompletionDate_DoesNotGuessOrAward()
+    {
+      var (fixture, usage, program, _) = CreateFixture(PathwayCompletionRule.All, PathwayCompletionRule.All, true);
+      usage.DateClaimed = DateTimeOffset.UtcNow.AddDays(-32);
+      SetCompletionDates(fixture, usage, program, usage.DateCompleteBy!.Value.AddHours(-1));
+      fixture.MyOpportunityService.Setup(s => s.GetVerificationStatus(program.Pathway!.Steps![0].Tasks![1].Opportunity!.Id, usage.UserId))
+        .Returns(new Domain.MyOpportunity.Models.MyOpportunityResponseVerifyStatus { Status = Domain.MyOpportunity.VerificationStatus.Completed });
+
+      await Assert.ThrowsAsync<DataInconsistencyException>(() => fixture.Build().ProcessProgressByUserId(usage.UserId));
+
+      Assert.Equal(ReferralLinkUsageStatus.Pending, usage.Status);
+      fixture.RewardService.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ProcessProgress_NotOnboarded_StillExpiresWhenDue()
+    {
+      var (fixture, usage, _, _) = CreateFixture(PathwayCompletionRule.Any, PathwayCompletionRule.Any, false);
+      usage.DateClaimed = DateTimeOffset.UtcNow.AddDays(-32);
+      usage.UserYoIDOnboarded = false;
+      fixture.UserService.Object.GetById(usage.UserId, false, false).YoIDOnboarded = false;
+
+      await fixture.Build().ProcessProgressByUserId(usage.UserId);
+
+      Assert.Equal(ReferralLinkUsageStatus.Expired, usage.Status);
+      fixture.RewardService.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ProcessProgress_IncompleteClaimOnDeadlineDay_RemainsPendingUntilEndOfDay()
+    {
+      var (fixture, usage, program, _) = CreateFixture(PathwayCompletionRule.All, PathwayCompletionRule.All, false);
+      program.CompletionWindowInDays = null;
+      program.DateEnd = new DateTimeOffset(DateTimeOffset.UtcNow.Date, TimeSpan.Zero);
+
+      await fixture.Build().ProcessProgressByUserId(usage.UserId);
+
+      Assert.Equal(ReferralLinkUsageStatus.Pending, usage.Status);
+      AssertNoCompletionWrites(fixture);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ProcessProgress_NoPathway_StillRequiresTimelyOnboarding(bool timely)
+    {
+      var (fixture, usage, program, _) = CreateFixture(PathwayCompletionRule.All, PathwayCompletionRule.All, true);
+      usage.DateClaimed = DateTimeOffset.UtcNow.AddDays(-32);
+      program.PathwayRequired = false;
+      var completedAt = usage.DateCompleteBy!.Value.AddSeconds(timely ? -1 : 1);
+      fixture.UserService.Setup(s => s.GetById(usage.UserId, false, false))
+        .Returns(new UserBuilder().WithId(usage.UserId).WithYoIDOnboarded(completedAt).Build());
+
+      await fixture.Build().ProcessProgressByUserId(usage.UserId);
+
+      Assert.Equal(timely ? ReferralLinkUsageStatus.Completed : ReferralLinkUsageStatus.Expired, usage.Status);
+      fixture.RewardService.Verify(s => s.ScheduleTransaction(It.IsAny<Guid>(), RewardTransactionEntityType.ReferralLinkUsage,
+        usage.Id, It.IsAny<decimal>()), Times.Exactly(timely ? 2 : 0));
+    }
+
+    [Fact]
+    public async Task ProcessProgress_ExpiredProgrammeWithoutWindow_CompletesTimelyClaim()
+    {
+      var (fixture, usage, program, link) = CreateFixture(PathwayCompletionRule.All, PathwayCompletionRule.All, true);
+      usage.ProgramCompletionWindowInDays = null;
+      usage.ProgramDateEnd = DateTimeOffset.UtcNow.AddDays(-2);
+      program.DateEnd = usage.ProgramDateEnd;
+      program.CompletionWindowInDays = null;
+      program.Status = ProgramStatus.Expired;
+      link.Status = ReferralLinkStatus.Expired;
+      SetCompletionDates(fixture, usage, program, usage.DateCompleteBy!.Value.AddSeconds(-1));
+
+      await fixture.Build().ProcessProgressByUserId(usage.UserId);
+
+      Assert.Equal(ReferralLinkUsageStatus.Completed, usage.Status);
+    }
+
+    [Fact]
+    public async Task ProcessProgress_ClosedProgrammeWithoutDate_SettlesIncompleteClaim()
+    {
+      var (fixture, usage, program, _) = CreateFixture(PathwayCompletionRule.All, PathwayCompletionRule.All, false);
+      usage.ProgramCompletionWindowInDays = null;
+      program.CompletionWindowInDays = null;
+      program.Status = ProgramStatus.Expired;
+
+      await fixture.Build().ProcessProgressByUserId(usage.UserId);
+
+      Assert.Equal(ReferralLinkUsageStatus.Expired, usage.Status);
+      fixture.RewardService.VerifyNoOtherCalls();
+    }
+
+    private static void SetCompletionDates(LinkUsageServiceFixture fixture, ReferralLinkUsage usage, Program program, DateTimeOffset completedAt)
+    {
+      fixture.UserService.Setup(s => s.GetById(usage.UserId, false, false))
+        .Returns(new UserBuilder().WithId(usage.UserId).WithYoIDOnboarded(usage.DateClaimed!.Value.AddMinutes(-1)).Build());
+      foreach (var task in program.Pathway!.Steps!.SelectMany(s => s.Tasks!))
+        fixture.MyOpportunityService.Setup(s => s.GetVerificationStatus(task.Opportunity!.Id, usage.UserId))
+          .Returns(new Domain.MyOpportunity.Models.MyOpportunityResponseVerifyStatus
+          { Status = Domain.MyOpportunity.VerificationStatus.Completed, DateCompleted = completedAt });
     }
 
     [Fact]
