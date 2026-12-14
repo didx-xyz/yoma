@@ -39,9 +39,9 @@ in this folder; the Linear ticket links to it and carries only a plain-language 
 - [x] §4 API & backend integrations
 - [x] §5 Outstanding work — "None" per Jason
 - [x] §6 User access & permissions
-- [ ] Jason reviews the pack
+- [x] Jason reviews the pack
+- [x] Commit + push on `feat/YOM-1332_front-end-developer-handover-pack`, PR #2062 (2026-12-14)
 - [ ] Linear: comment + status `In Review` (needs go-ahead)
-- [ ] Commit + push on `feature/yom-1332-front-end-developer-handover-pack`, PR
 
 ## Decisions
 
@@ -61,5 +61,5 @@ in this folder; the Linear ticket links to it and carries only a plain-language 
 
 - Ticket: [YOM-1332](https://linear.app/didx/issue/YOM-1332)
 - Deliverable: [handover-pack.md](./handover-pack.md)
-- PRs:
+- PRs: [#2062](https://github.com/didx-xyz/yoma/pull/2062)
 - Related: `docs/work/README.md`, `src/web/AGENTS.md`
