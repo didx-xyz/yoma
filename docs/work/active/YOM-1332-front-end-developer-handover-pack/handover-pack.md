@@ -2,8 +2,7 @@
 
 - **Ticket**: [YOM-1332](https://linear.app/didx/issue/YOM-1332)
 - **Area**: `src/web` (Next.js front-end). Owner handing over: Jason.
-- **Written**: 2026-12-11. Facts below were read from the repository on that date; anything
-  marked _confirm_ was not verifiable from code.
+- **Written**: 2026-12-11. Facts below were read from the repository on that date.
 - **Audience**: the incoming front-end developer. Engineer-level — file paths and symbols are
   deliberate (`docs/work` holds technical detail; Linear holds status).
 
