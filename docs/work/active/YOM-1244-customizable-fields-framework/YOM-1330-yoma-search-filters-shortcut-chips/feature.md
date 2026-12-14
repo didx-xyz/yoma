@@ -7,7 +7,7 @@
 - **Ticket**: [YOM-1330](https://linear.app/didx/issue/YOM-1330) — duplicates the scope agreed on [YOM-1326](https://linear.app/didx/issue/YOM-1326) (the design-review ticket); YOM-1330 is the one being worked
 - **Owner**: Jason
 - **Areas**: web
-- **Status**: review — built locally 2026-12-09; UAT on Stage pending
+- **Status**: in-progress — shipped in PR #2061 (master `719aa0466`), **reverted** at the users' request (revert PR on branch `revert/yom-1330-search-ui`); the work continues on `feature/yom-1330-search-ui-v2`
 - **Started**: 2026-12-09
 
 ## Problem / Goal
@@ -62,6 +62,7 @@ e2e: `e2e/youth/opportunity-details.spec.ts` ids `#lnkDiscoverySaved` / `#lblDis
 - 2026-12-10: "Browse by category" is commented out in `ShortcutChipRow` (Jason) — it may move below the hero; `CategoryCarousel` and its `bare` form stay for that. Categories remain in the Filters dialog.
 - 2026-12-10: "Pay and rewards" moves from Overview to **What you gain** (it is what you get); Topics moves from What you gain to Overview (it is what the opportunity is about). Group ids and the header chips' jumps are unchanged.
 - 2026-12-10: "Pay and rewards" is one line when open — the amount (ZLTO icon) and the marketplace line; the state explanation (`incentive.body`) is the line's tooltip, or the line itself when there is no amount — so the card is as tall as "Skills you will learn" beside it on desktop.
+- 2026-12-14: Users asked for a rollback after the Stage/Prod release. #2061 is reverted as one commit on `revert/yom-1330-search-ui` (docs kept); the same change is re-applied on `feature/yom-1330-search-ui-v2` from the reverted master, so the next iteration starts from the shipped state and nothing is lost.
 - 2026-12-10: e2e precondition — `discovery-filters:175` and `opportunity-details:47` assume the seed youth has **no saved preferences**. A `UserPreferences` row written at 05:49 UTC (a signed-in wizard run, not the code) made both fail; fresh containers reset it. Not a YOM-1330 regression.
 
 ## Links

@@ -38,8 +38,8 @@ async function backToDiscovery(page: Page) {
 
 // The discovery "Saved" pill's count (desktop instance); the badge is not rendered at 0.
 async function savedCount(page: Page): Promise<number> {
-  await expect(page.locator("#lnkDiscoverySaved")).toBeVisible();
-  const badge = page.locator("#lblDiscoverySavedCount");
+  await expect(page.locator("#lnkDiscoverySavedMd")).toBeVisible();
+  const badge = page.locator("#lblDiscoverySavedCountMd");
   if ((await badge.count()) === 0) return 0;
   return Number((await badge.innerText()).replace(/\D/g, ""));
 }
@@ -104,10 +104,10 @@ test("the Saved count on discovery follows save and unsave without a reload, in 
   await save.click();
   await expect(page.getByText("Opportunity saved")).toBeVisible();
   await backToDiscovery(page);
-  await expect(page.locator("#lblDiscoverySavedCount")).toHaveText(
+  await expect(page.locator("#lblDiscoverySavedCountMd")).toHaveText(
     String(before + 1),
   );
-  await expect(other.locator("#lblDiscoverySavedCount")).toHaveText(
+  await expect(other.locator("#lblDiscoverySavedCountMd")).toHaveText(
     String(before + 1),
   );
 

@@ -24,9 +24,7 @@ import { Chip } from "../shared/Chip";
 export const AppliedChips: React.FC<{
   kind: "inherited" | "manual";
   pulseChipId?: string | null;
-  /** One sideways-scrolling line on every breakpoint (the banner, YOM-1330), never wrapping. */
-  scroll?: boolean;
-}> = ({ kind, pulseChipId, scroll = false }) => {
+}> = ({ kind, pulseChipId }) => {
   const {
     state,
     dispatch,
@@ -55,9 +53,7 @@ export const AppliedChips: React.FC<{
   return (
     <ScrollableContainer
       containerClassName=""
-      className={`flex items-center gap-2 overflow-x-auto pb-1 ${
-        scroll ? "" : "md:flex-wrap md:overflow-visible md:pb-0"
-      }`}
+      className="flex items-center gap-2 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible md:pb-0"
       // The edge fade of every sideways row (2026-10-08), as a mask: the panels behind are
       // translucent tints no overlay colour can match.
       fadeEdges

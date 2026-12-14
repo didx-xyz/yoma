@@ -74,7 +74,7 @@ export const YoIdModal = ({
               <DialogStep
                 icon={<IoIdCardOutline className="h-5 w-5" />}
                 toneClass={TONE.lilac}
-                title="Collect credentials in your Yo-ID"
+                title="Collect credentials in your Passport"
                 note="Every verified completion becomes a credential: blockchain-verifiable, private and yours to share."
               />
               <DialogStep
