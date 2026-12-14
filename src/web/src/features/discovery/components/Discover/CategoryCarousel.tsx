@@ -37,9 +37,16 @@ export const CategoryCarousel: React.FC<{
   label?: string;
   /** Desktop alignment: centred in the header, start-aligned in the welcome step. */
   align?: "center" | "start";
+  /** The pills alone, no label or container: the hero's shortcut row lays them out (YOM-1330). */
+  bare?: boolean;
   /** Called after a pill is tapped — the welcome step closes the dialog. */
   onPick?: () => void;
-}> = ({ label = "Browse by category", align = "center", onPick }) => {
+}> = ({
+  label = "Browse by category",
+  align = "center",
+  bare = false,
+  onPick,
+}) => {
   const {
     state,
     dispatch,
@@ -177,6 +184,8 @@ export const CategoryCarousel: React.FC<{
             ]
           : []),
       ];
+
+  if (bare) return <>{pills}</>;
 
   return (
     <section aria-label={label}>

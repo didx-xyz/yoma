@@ -38,9 +38,11 @@ export const QuickSearchRow: React.FC<{
    * `lg` (the touch-target rule), 42px from `lg`.
    */
   grid?: boolean;
+  /** The pills alone, no container: the hero's shortcut row lays them out with its own (YOM-1330). */
+  bare?: boolean;
   /** Called after a badge is tapped — the welcome step closes the dialog (round 7). */
   onPick?: () => void;
-}> = ({ wrap = true, grid = false, onPick }) => {
+}> = ({ wrap = true, grid = false, bare = false, onPick }) => {
   const { state, dispatch, lookups, homeCountryId, effectiveFilters } =
     useDiscovery();
   const hasPoint = effectiveFilters.point !== null;
@@ -124,6 +126,7 @@ export const QuickSearchRow: React.FC<{
   ];
   if (items.length === 0) return null;
 
+  if (bare) return <>{items}</>;
   if (grid) return <div className="grid grid-cols-2 gap-2">{items}</div>;
 
   // Hero rows drag-scroll through the app's ScrollableContainer; panel homes wrap in place.

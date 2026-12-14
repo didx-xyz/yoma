@@ -7,8 +7,6 @@ import {
   IoLanguageOutline,
   IoLocationOutline,
   IoPeopleOutline,
-  IoSearchOutline,
-  IoShapesOutline,
   IoShieldCheckmarkOutline,
   IoSparklesOutline,
   IoTimeOutline,
@@ -338,16 +336,3 @@ export const FILTER_GROUPS: FilterGroupDef[] = [
 /** The combined section a registry section belongs to, if any. */
 export const groupOfSection = (sectionId: string): FilterGroupDef | undefined =>
   FILTER_GROUPS.find((group) => group.parts.includes(sectionId));
-
-/**
- * The icon a search-bar segment and its popover show — the same as its home in the Filters
- * dialog (2026-10-09, Jason): the search box, the Type section, a combined section, a section.
- */
-export const iconForSegment = (id: string): IconType =>
-  id === "search"
-    ? IoSearchOutline
-    : id === "type"
-      ? IoShapesOutline
-      : (FILTER_GROUPS.find((group) => group.id === id)?.icon ??
-        FILTER_SECTIONS.find((section) => section.id === id)?.icon ??
-        IoSearchOutline);

@@ -10,6 +10,7 @@ import {
 import { useDiscovery } from "../../state/DiscoveryContext";
 import { useChipPulse } from "../../state/useChipPulse";
 import { AppliedChips } from "../Results/AppliedChips";
+import { ForYouSwitch } from "./ForYouSwitch";
 
 /**
  * The preference strip above the results — and the ONE home for preference state on this page.
@@ -73,7 +74,6 @@ export const PreferenceBanner: React.FC<{ onEdit: () => void }> = ({
 }) => {
   const {
     state,
-    dispatch,
     chips,
     preferences,
     savePreferences,
@@ -255,20 +255,10 @@ export const PreferenceBanner: React.FC<{ onEdit: () => void }> = ({
             <IoPencilOutline className="h-3 w-3" />
             Edit my preferences
           </button>
-          {/* daisyUI 5 toggles colour via --input-color (what toggle-primary sets) — white
-              track, coloured thumb when checked */}
-          <input
-            type="checkbox"
-            className="toggle toggle-sm checked:[--input-color:var(--color-purple)]"
-            checked={!state.preferencesOff}
-            onChange={(e) =>
-              dispatch({ kind: "setPreferencesOff", off: !e.target.checked })
-            }
-            aria-label="Using my preferences"
-          />
+          <ForYouSwitch />
         </span>
       </div>
-      <AppliedChips kind="inherited" pulseChipId={pulse} />
+      <AppliedChips kind="inherited" pulseChipId={pulse} scroll />
       {/* Second LINE of this panel, not a panel of its own — preference state has one home. */}
       {offCount > 0 && skipSignature !== dismissedSignature && (
         <div className="border-purple-tint flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t pt-2 text-xs">

@@ -93,7 +93,7 @@ const hints = (profile: UserProfile | null | undefined) => {
       : null,
     /** Something to show for the completions, or the way to the first one. */
     share: completed
-      ? "Open Passport to see your credentials"
+      ? "Open Credentials to see what you've earned"
       : "Complete an opportunity to earn ZLTO",
     find: "Find a new opportunity",
   };
@@ -151,11 +151,13 @@ export const skillsPreview = (
  * the hero's welcome line read their label, icon and copy from here (io5 icons, as discovery;
  * Jason, 2026-10-20).
  */
+// Labels per YOM-1330 (2026-12-09): Overview reads "Yo-ID", Passport reads "Credentials"; the
+// keys, routes and icons are unchanged, so the breadcrumb ("Yo-ID › Credentials") follows.
 export const YOID_TABS = {
   overview: {
-    label: "Overview",
+    label: "Yo-ID",
     description: "Overview of your Yo-ID",
-    blurb: "Your wallet, passport, skills and opportunities in one place.",
+    blurb: "Your wallet, credentials, skills and opportunities in one place.",
     url: "/yoid",
     icon: IoGridOutline,
     isCurrent: (path) => path === "/yoid",
@@ -183,7 +185,7 @@ export const YOID_TABS = {
     },
   },
   passport: {
-    label: "Passport",
+    label: "Credentials",
     description: "My digital credentials",
     blurb: "Verified credentials for every opportunity you complete.",
     url: "/yoid/passport",
