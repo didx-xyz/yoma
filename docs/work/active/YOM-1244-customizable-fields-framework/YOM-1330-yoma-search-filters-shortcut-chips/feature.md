@@ -48,7 +48,8 @@ e2e: `e2e/youth/opportunity-details.spec.ts` ids `#lnkDiscoverySaved` / `#lblDis
 - [x] 5 Section names, Contract chip, Yo-ID box
 - [x] 6 Yo-ID tab and breadcrumb renames
 - [x] e2e ids updated; discovery-filters, opportunity-details, yoid, yoid-tabs, passport-status run locally
-- [ ] PR, Stage deploy, UAT (Fri 12 Dec), Production (Mon 15 Dec)
+- [x] PR #2061 (2026-12-14)
+- [ ] Stage deploy, UAT, Production (Mon 15 Dec)
 
 ## Decisions
 
@@ -67,6 +68,6 @@ e2e: `e2e/youth/opportunity-details.spec.ts` ids `#lnkDiscoverySaved` / `#lblDis
 
 - Epic: [YOM-1244](../README.md)
 - Ticket: [YOM-1330](https://linear.app/didx/issue/YOM-1330); duplicate scope of [YOM-1326](https://linear.app/didx/issue/YOM-1326)
-- PRs:
+- PRs: [PR #2061](https://github.com/didx-xyz/yoma/pull/2061)
 - Designs: [PO prototype review](../design/2026-11-30-po-prototype-review.md), [feedback to Mpho](../design/2026-12-08-feedback-to-mpho.md)
 - Related: [YOM-1262](../YOM-1262-ui-apply-user-presets-to-opportunity-discovery/feature.md), [YOM-1283](../YOM-1283-ui-youth-opportunity-credential-display/feature.md)
