@@ -20,8 +20,7 @@ P2E is testing a new release from their UAT, which signs in through their dev B2
 
 | Environment | Prod tenant | Dev tenant |
 |---|---|---|
-| Local, Dev, Stage, `src/api/docker-compose.yml` | yes | yes |
-| Prod | yes | no |
+| Local, Dev, Stage, Prod, `src/api/docker-compose.yml` | yes | yes |
 
 ## Tasks
 
@@ -33,6 +32,7 @@ P2E is testing a new release from their UAT, which signs in through their dev B2
 ## Decisions
 
 - 2026-12-09: Prod excludes the dev tenant URI, by Robbie's call. All other environments include it.
+- 2026-12-14: Prod now includes the dev tenant URI as well, by Robbie's call. Released from `current` in v3.13.18 alongside backports of PR #2042 and PR #2057.
 
 ## Links
 
