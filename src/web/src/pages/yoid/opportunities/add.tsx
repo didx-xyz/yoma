@@ -136,7 +136,7 @@ const MyOpportunitiesAdd: NextPageWithLayout<{
           Find an opportunity and add it to your Yo-ID. Completing one earns you
           credentials in your{" "}
           <Link href={YOID_TABS.passport.url} className={INTRO_LINK_CLASS}>
-            Passport
+            Credentials
           </Link>{" "}
           and adds to your{" "}
           <Link href={YOID_TABS.skills.url} className={INTRO_LINK_CLASS}>

@@ -16,6 +16,27 @@ import { OPTION_TONE_CLASS } from "./FilterControl";
 import { SectionHeader } from "./SectionHeader";
 
 /**
+ * Toggle one type by its enum name with the row's provenance rule: this search's own pick clears;
+ * the goal's inherited type skips the preference for this search; anything else selects. Shared
+ * with the hero's shortcut row (YOM-1330).
+ */
+export const useToggleType = (): ((name: string) => void) => {
+  const { state, dispatch, effectiveFilters, fragments, skipPreference } =
+    useDiscovery();
+  return (name: string): void => {
+    if (state.filters.types.includes(name)) {
+      dispatch({ kind: "toggleType", name });
+      return;
+    }
+    const prefKey = effectiveFilters.types.includes(name)
+      ? owningPreference(fragments, "types", name)
+      : null;
+    if (prefKey) skipPreference(prefKey);
+    else dispatch({ kind: "toggleType", name });
+  };
+};
+
+/**
  * Block 5 — the opportunity type. Always open (no collapse chrome), but dressed like the
  * universal sections — same header, same value column, same divider — so the panel reads as one
  * list of nouns: the header is "Type" and the QUESTION is its subtitle. (A header that asked
@@ -39,27 +60,8 @@ export const TypeRow: React.FC<{
    */
   bare?: boolean;
 }> = ({ hideHeader = false, bare = false }) => {
-  const {
-    state,
-    dispatch,
-    lookups,
-    search,
-    effectiveFilters,
-    fragments,
-    skipPreference,
-  } = useDiscovery();
-
-  const toggle = (name: string): void => {
-    if (state.filters.types.includes(name)) {
-      dispatch({ kind: "toggleType", name });
-      return;
-    }
-    const prefKey = effectiveFilters.types.includes(name)
-      ? owningPreference(fragments, "types", name)
-      : null;
-    if (prefKey) skipPreference(prefKey);
-    else dispatch({ kind: "toggleType", name });
-  };
+  const { state, lookups, search, effectiveFilters } = useDiscovery();
+  const toggle = useToggleType();
 
   const selected = effectiveFilters.types
     .map((name) => lookups.types.find((t) => t.name === name)?.displayName)

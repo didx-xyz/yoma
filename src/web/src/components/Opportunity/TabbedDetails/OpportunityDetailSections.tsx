@@ -15,6 +15,7 @@ import {
   IoEarthOutline,
   IoGiftOutline,
   IoHourglassOutline,
+  IoIdCardOutline,
   IoInformationCircleOutline,
   IoLanguageOutline,
   IoLocationOutline,
@@ -43,6 +44,7 @@ import {
 import { ProviderLogo } from "~/components/Opportunity/ProviderLogo";
 import { providerFacts } from "~/components/Opportunity/providerFacts";
 import { MoneyBadge } from "~/features/discovery/components/Results/MoneyBadge";
+import { jobContractLabel } from "~/features/discovery/lib/cardFacts";
 import { closingInfo } from "~/features/discovery/lib/dates";
 import { moneyFactsOf } from "~/features/discovery/lib/money";
 import {
@@ -98,11 +100,13 @@ interface GroupDef {
   tone?: GroupTone;
 }
 
+// Labels per the product owner's wording (YOM-1330, 2026-12-09): "About" reads "Overview" and
+// "Impact" reads "What you gain"; the ids, grouping and order are unchanged.
 const GROUPS: GroupDef[] = [
-  { id: "about", label: "About" },
+  { id: "about", label: "Overview" },
   { id: "requirements", label: "Requirements" },
   { id: "who", label: "Who it's for" },
-  { id: "impact", label: "Impact" },
+  { id: "impact", label: "What you gain" },
   { id: "provider", label: "Provider" },
   { id: "details", label: "Details" },
 ];
@@ -128,6 +132,71 @@ interface SectionDef {
 }
 
 const ICON = "h-5 w-5";
+
+/** "this course" / "this job" … — the type as the youth would say it (`YOID_NOUN`). */
+const YOID_NOUN: Record<string, string> = {
+  Learning: "course",
+  Job: "job",
+  Event: "event",
+  ImpactAction: "impact action",
+  Entrepreneurship: "programme",
+};
+
+/**
+ * "What this adds to your Yo-ID" (YOM-1330, copy revised 2026-12-10): one sentence and the skill
+ * chips, as the last card of What you gain. Data already on the page, gated on verification as
+ * the card's "N skills to earn" is: the public model does not carry the issuance flag, and a
+ * completion that is never verified adds nothing. The sentence names the skills for every type
+ * but Job — a Job's skills are what the employer asks for, never awarded (the epic's rule). The
+ * editor's preview keeps the link inert: a link out would lose the unsaved draft.
+ */
+const YoidBox: React.FC<{ opportunity: OpportunityInfo; preview: boolean }> = ({
+  opportunity,
+  preview,
+}) => {
+  if (!opportunity.verificationEnabled) return null;
+  const skills =
+    opportunity.type === OPPORTUNITY_TYPE_NANE_JOB
+      ? []
+      : (opportunity.skills ?? []).map((s) => ({ id: s.id, label: s.name }));
+  const noun = YOID_NOUN[opportunity.type] ?? "opportunity";
+  const link = "See my Yo-ID →";
+  return (
+    <div
+      id="section-yoid"
+      className="border-purple-tint bg-purple-tint/30 flex flex-col gap-3 rounded-[18px] border px-5 py-5 md:px-[30px] md:py-[26px] lg:col-span-2"
+    >
+      <div className="flex items-center gap-3">
+        <span
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${TONE.lilac}`}
+        >
+          <IoIdCardOutline className={ICON} />
+        </span>
+        <h3 className="text-[15px] font-extrabold">
+          What this adds to your Yo-ID
+        </h3>
+      </div>
+      <p className="text-sm">
+        Completing this {noun} adds a verified achievement
+        {skills.length > 0 ? " and the skills it covers" : ""} to your YoID
+        profile.
+      </p>
+      {skills.length > 0 && <ChipList items={skills} />}
+      {preview ? (
+        <span className="text-green text-sm font-semibold underline">
+          {link}
+        </span>
+      ) : (
+        <Link
+          href="/yoid/passport"
+          className="text-green text-sm font-semibold underline"
+        >
+          {link}
+        </Link>
+      )}
+    </div>
+  );
+};
 
 /**
  * How, Dates and Places' content: the header chip's detail (`detailBadges`' panel), which used to
@@ -409,8 +478,9 @@ export const OpportunityDetailSections: React.FC<{
               ? opportunity.engagementType
               : null,
           )?.label ?? null,
+        contract: jobContractLabel(opportunity, definitions ?? []),
       }),
-    [opportunity, now, money],
+    [opportunity, now, money, definitions],
   );
 
   // ── the sections: exactly the existing public page's set and conditions ──
@@ -420,7 +490,8 @@ export const OpportunityDetailSections: React.FC<{
 
     // Incentive — public once answered or once a reward is stored, the admin pages also "Not
     // specified". It says what you get, per state (2026-10-05, `incentiveCopy`): "None" is a
-    // static row; a ZLTO reward reads as what you earn, then where you can spend it.
+    // static row; a ZLTO reward reads as what you earn, then where you can spend it. Under
+    // What you gain since YOM-1330 (2026-12-10); the header's Pay/Reward chips still jump to it.
     const incentive = incentiveCopy(opportunity, {
       isJob,
       facts: money,
@@ -429,7 +500,7 @@ export const OpportunityDetailSections: React.FC<{
     if (incentive?.kind === "static")
       list.push({
         id: "incentive",
-        group: "about",
+        group: "impact",
         icon: <IoGiftOutline className={ICON} />,
         toneClass: TONE.gold,
         title: "Pay and rewards",
@@ -442,16 +513,21 @@ export const OpportunityDetailSections: React.FC<{
       const cashOut = cashOutLine(cashOutClosed);
       list.push({
         id: "incentive",
-        group: "about",
+        group: "impact",
         icon: <IoGiftOutline className={ICON} />,
         toneClass: TONE.gold,
         title: "Pay and rewards",
         preview: incentive.preview,
         note: "What you could get for taking part.",
+        // One line, as tall as the Skills card beside it (2026-12-10): the amount and, for
+        // ZLTO, where to spend it; the longer explanation is the amount's tooltip.
         content: (
-          <div className="flex flex-col gap-1.5">
-            {incentive.amount && (
-              <p className="flex items-center gap-2 text-base font-extrabold">
+          <p
+            className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+            title={incentive.body}
+          >
+            {incentive.amount ? (
+              <span className="flex items-center gap-1.5 text-base font-extrabold">
                 {incentive.amount.zlto && (
                   <Image
                     src={iconZlto}
@@ -462,11 +538,12 @@ export const OpportunityDetailSections: React.FC<{
                   />
                 )}
                 {incentive.amount.text}
-              </p>
+              </span>
+            ) : (
+              <span>{incentive.body}</span>
             )}
-            <p className="text-sm">{incentive.body}</p>
             {incentive.cashOut && (
-              <p className="text-gray-dark mt-2 text-sm">
+              <span className="text-gray-dark">
                 {cashOut.before}
                 {preview ? (
                   // the editor's preview: a link out would lose the unsaved draft
@@ -482,9 +559,9 @@ export const OpportunityDetailSections: React.FC<{
                   </Link>
                 )}
                 {cashOut.after}
-              </p>
+              </span>
             )}
-          </div>
+          </p>
         ),
       });
     }
@@ -713,6 +790,7 @@ export const OpportunityDetailSections: React.FC<{
         content: <ChipList items={goals} />,
       });
 
+    // Topics — under Overview since YOM-1330 (2026-12-10): what it is about, not what you gain.
     const topics = (opportunity.categories ?? []).map((c) => ({
       id: c.id,
       label: c.name,
@@ -720,7 +798,7 @@ export const OpportunityDetailSections: React.FC<{
     if (topics.length > 0)
       list.push({
         id: "topics",
-        group: "impact",
+        group: "about",
         icon: <IoPricetagsOutline className={ICON} />,
         toneClass: TONE.blue,
         title: "Topics",
@@ -776,13 +854,15 @@ export const OpportunityDetailSections: React.FC<{
   ]);
 
   const provider = providerFacts(opportunity);
+  // What you gain also holds the Yo-ID box (YOM-1330), so it shows whenever that does.
   const visibleGroups = [
     ...GROUPS.filter(
       (g) =>
         g.id === "about" ||
         (g.id === "provider"
           ? !!provider
-          : sections.some((s) => s.group === g.id)),
+          : (g.id === "impact" && opportunity.verificationEnabled) ||
+            sections.some((s) => s.group === g.id)),
     ),
     ...extraGroups.map(({ id, label, tone }) => ({ id, label, tone })),
   ];
@@ -1078,6 +1158,9 @@ export const OpportunityDetailSections: React.FC<{
                     {s.content}
                   </DetailDisclosure>
                 ))}
+                {g.id === "impact" && (
+                  <YoidBox opportunity={opportunity} preview={preview} />
+                )}
               </div>
             </section>
           );

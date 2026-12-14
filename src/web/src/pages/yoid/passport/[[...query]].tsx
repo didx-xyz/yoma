@@ -185,7 +185,7 @@ const MyPassport: NextPageWithLayout<{
     return (
       <>
         <Head>
-          <title>Yoma | Passport Unavailable</title>
+          <title>Yoma | Credentials Unavailable</title>
         </Head>
 
         <div className="container flex max-w-7xl flex-col items-center justify-center">
@@ -205,7 +205,7 @@ const MyPassport: NextPageWithLayout<{
   return (
     <>
       <Head>
-        <title>Yoma | Passport</title>
+        <title>Yoma | Credentials</title>
       </Head>
 
       {/* CREDENTIAL DIALOG */}

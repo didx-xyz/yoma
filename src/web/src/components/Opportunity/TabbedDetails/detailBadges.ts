@@ -21,14 +21,29 @@ import { OPPORTUNITY_TYPE_NANE_JOB } from "~/lib/constants";
 // `getEngagementConfig`, which live in .tsx modules), so this stays a plain module.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type DetailBadgeId = "pay" | "reward" | "how" | "dates" | "places";
+export type DetailBadgeId =
+  | "pay"
+  | "reward"
+  | "contract"
+  | "how"
+  | "dates"
+  | "places";
 
-/** The section below a badge jumps to and opens: Pay and Reward share "Pay and rewards". */
-export type DetailBadgeSection = "incentive" | "how" | "dates" | "places";
+/**
+ * The section below a badge jumps to and opens: Pay and Reward share "Pay and rewards";
+ * Contract opens "Additional details", where the Job's contract fields are.
+ */
+export type DetailBadgeSection =
+  | "incentive"
+  | "additional-details"
+  | "how"
+  | "dates"
+  | "places";
 
 const SECTION: Record<DetailBadgeId, DetailBadgeSection> = {
   pay: "incentive",
   reward: "incentive",
+  contract: "additional-details",
   how: "how",
   dates: "dates",
   places: "places",
@@ -38,6 +53,7 @@ const SECTION: Record<DetailBadgeId, DetailBadgeSection> = {
 export type DetailBadgeTone =
   | "pay"
   | "reward"
+  | "contract"
   | "how"
   | "dates"
   | "urgent"
@@ -49,6 +65,7 @@ export type DetailBadgeTone =
 export type DetailBadgeIcon =
   | "cash"
   | "zlto"
+  | "briefcase"
   | "time"
   | "remote"
   | "onsite"
@@ -400,8 +417,21 @@ const placesBadge = (
   };
 };
 
+const contractBadge = (contract: string | null): BadgeDraft | null =>
+  contract
+    ? {
+        id: "contract",
+        eyebrow: "Contract",
+        value: contract,
+        info: "Type of employment, hours and how long",
+        tone: "contract",
+        icon: "briefcase",
+      }
+    : null;
+
 /**
- * The badges in their fixed order, Pay · Reward · How · Dates · Places; one the opportunity lacks
+ * The badges in their fixed order, Pay · Reward · Contract · How · Dates · Places (Contract
+ * since YOM-1330: pay · contract · where · closing date · positions); one the opportunity lacks
  * drops out. `money` is `moneyFactsOf(...)` (the caller has the currency lookup).
  */
 export const detailBadges = (
@@ -413,11 +443,14 @@ export const detailBadges = (
     effort: string | null;
     /** `getEngagementConfig(engagementType)?.label`: "Remote". */
     engagement: string | null;
+    /** `jobContractLabel(opportunity, definitions)`: "Permanent · Full-time · 6 months". */
+    contract: string | null;
   },
 ): DetailBadge[] =>
   [
     payBadge(opportunity, options.money),
     rewardBadge(opportunity),
+    contractBadge(options.contract),
     howBadge(opportunity, options.effort, options.engagement),
     datesBadge(opportunity, options.now),
     placesBadge(opportunity, options.now),
