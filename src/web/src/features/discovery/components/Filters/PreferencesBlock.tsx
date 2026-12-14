@@ -3,10 +3,9 @@ import { IoPersonOutline } from "react-icons/io5";
 import ScrollableContainer from "~/components/Carousel/ScrollableContainer";
 import { useDiscovery } from "../../state/DiscoveryContext";
 import { Chip } from "../shared/Chip";
-import { ForYouSwitch } from "../shared/ForYouSwitch";
 
 /**
- * Block 3 — the preference layer inside the filter surface: the master "For you / All"
+ * Block 3 — the preference layer inside the filter surface: the master "Using my preferences"
  * switch plus the inherited chips. Switching one chip off leaves it on screen, struck through,
  * with an undo; the master switch drops or restores the whole inherited set. Nothing here writes
  * to the profile. The icon tile mirrors the results page's `PreferenceBanner`.
@@ -14,8 +13,14 @@ import { ForYouSwitch } from "../shared/ForYouSwitch";
 export const PreferencesBlock: React.FC<{ onEdit: () => void }> = ({
   onEdit,
 }) => {
-  const { state, chips, preferences, skipPreference, restorePreference } =
-    useDiscovery();
+  const {
+    state,
+    dispatch,
+    chips,
+    preferences,
+    skipPreference,
+    restorePreference,
+  } = useDiscovery();
   const inherited = chips.filter((chip) => chip.prefKey !== null);
 
   // Still loading — render nothing rather than flashing the empty state.
@@ -49,7 +54,7 @@ export const PreferencesBlock: React.FC<{ onEdit: () => void }> = ({
           <IoPersonOutline className="text-purple h-4 w-4" />
         </span>
         <span className="text-purple grow text-xs font-semibold">
-          My preferences
+          Using my preferences
         </span>
         <button
           type="button"
@@ -58,7 +63,15 @@ export const PreferencesBlock: React.FC<{ onEdit: () => void }> = ({
         >
           Edit
         </button>
-        <ForYouSwitch />
+        <input
+          type="checkbox"
+          className="toggle toggle-sm checked:[--input-color:var(--color-purple)]"
+          checked={!state.preferencesOff}
+          onChange={(e) =>
+            dispatch({ kind: "setPreferencesOff", off: !e.target.checked })
+          }
+          aria-label="Using my preferences"
+        />
       </div>
       {!state.preferencesOff && inherited.length > 0 && (
         <>

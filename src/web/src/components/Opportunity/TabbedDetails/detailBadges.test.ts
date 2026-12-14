@@ -34,7 +34,6 @@ const badges = (o: OpportunityInfo, now: Date | null = NOW) =>
   detailBadges(o, {
     now,
     money: null,
-    contract: null,
     // As the component passes them: `effortLabel` and the engagement's label.
     effort: o.commitmentIntervalCount
       ? `${o.commitmentIntervalCount} ${String(o.commitmentInterval).toLowerCase()}s`

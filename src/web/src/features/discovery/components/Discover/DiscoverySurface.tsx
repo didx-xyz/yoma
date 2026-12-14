@@ -1,38 +1,46 @@
 import { useRouter } from "next/router";
 import React, { useEffect, useMemo, useState } from "react";
-import { IoOptionsOutline } from "react-icons/io5";
+import { IoOptionsOutline, IoSearchOutline } from "react-icons/io5";
 import { JumpToTop } from "~/components/Common/JumpToTop";
 import AnimatedText from "~/components/Opportunity/AnimatedText";
+import { firstPlus } from "../../lib/chipModel";
 import { formatNumber } from "../../lib/format";
+import { whereSummary } from "../../lib/location";
+import { jobSkillsApply } from "../../lib/searchRequest";
+import {
+  SEGMENT_TONE_TEXT,
+  segmentTone,
+  type SegmentTone,
+} from "../../lib/segmentTone";
 import { personalizeStepIndex } from "../../lib/wizardReturn";
 import { useDiscovery } from "../../state/DiscoveryContext";
 import { FiltersDialog } from "../Filters/FiltersDialog";
+import { FiltersSheet } from "../Filters/FiltersSheet";
 import { PersonalizeDialog } from "../Personalize/PersonalizeDialog";
 import { CurrentFilters } from "../Results/CurrentFilters";
 import { DiscoveryResults } from "../Results/DiscoveryResults";
+import { SegmentedSearchBar } from "../SearchBar/SegmentedSearchBar";
 import { FloatingFilterButton } from "../shared/FloatingFilterButton";
-import { FreeTextSearchInput } from "../shared/FreeTextSearchInput";
 import { KeepAnswersPrompt } from "../shared/KeepAnswersPrompt";
 import { PreferenceBanner } from "../shared/PreferenceBanner";
+import { CategoryCarousel } from "./CategoryCarousel";
 import { DiscoveryLanding } from "./DiscoveryLanding";
 import { SavedOpportunitiesLink } from "./SavedOpportunitiesLink";
-import { ShortcutChipRow } from "./ShortcutChipRow";
+import { QuickSearchRow } from "./QuickSearchRow";
 
 /**
- * The whole discovery surface under one provider: the purple hero (title · count · one search
- * box with the Filters button · the shortcut chip row), then landing or results. Personalization
- * opens automatically on the first visit only; afterwards the banner, the dialog's preference
- * block and this surface's Edit entry points reopen it.
+ * The whole discovery surface under one provider: the purple hero (badges above the segmented
+ * bar on desktop; badges above one search pill on mobile), then landing or results. Personalization opens
+ * automatically on the first visit only; afterwards the banner, the sheet's preference block and
+ * this surface's Edit entry points reopen it.
  *
- * YOM-1330 (2026-12-09): the segmented bar, its popovers and the mobile sheet are gone — one
- * search box and one Filters dialog on every breakpoint; the types, quick searches and
- * categories share one row under the box. The white area opens with the preference banner and
- * the framed Current filters row — ONE instance of each for landing and results — then the body.
+ * Round 7 layout (2026-09-30, artboard 12a): the hero holds title · count · quick searches · bar ·
+ * Browse by category (pills); the white area opens with the preference banner and the framed
+ * Current filters row — ONE instance of each for landing and results — then the page body.
  */
 export const DiscoverySurface: React.FC = () => {
   const {
     state,
-    dispatch,
     ready,
     count,
     preferences,
@@ -41,6 +49,10 @@ export const DiscoverySurface: React.FC = () => {
     chips,
     filterCount,
     hasFilters,
+    search,
+    lookups,
+    effectiveFilters,
+    resolveLabel,
   } = useDiscovery();
   const router = useRouter();
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -136,6 +148,54 @@ export const DiscoverySurface: React.FC = () => {
       ]
     : resultsSentences;
 
+  // The compact pill's second line — "Jobs · South Africa · Remote +1 · +3": the three facets the
+  // desktop bar names (type, where, engagement — each first value "+N"), then a count of the other
+  // facets in play. Effective filters, so the inherited layer shows on landing as it does on the
+  // desktop bar.
+  // Each named part carries its segment's tone — the round-7 colour rule (green = this search,
+  // purple = preferences), as on the desktop bar.
+  const pillSummary = ((): { text: string; tone: SegmentTone }[] | null => {
+    const f = effectiveFilters;
+    const named = (
+      [
+        [firstPlus("types", f.types, resolveLabel), "type"],
+        [whereSummary(f, (id) => resolveLabel("countries", id)), "where"],
+        [
+          firstPlus("engagementTypes", f.engagementTypes, resolveLabel),
+          "engagement",
+        ],
+      ] as const
+    ).flatMap(([text, segment]) =>
+      text === null
+        ? []
+        : [{ text, tone: segmentTone(state.filters, f, segment) }],
+    );
+    const others = [
+      f.categories.length > 0,
+      f.commitment !== null,
+      f.incentivized !== null ||
+        f.hasReward !== null ||
+        f.zltoRanges.length > 0,
+      f.languages.length > 0,
+      // Counted, never named: the needs are private, and the skills only while they narrow Jobs.
+      f.accommodations.length > 0,
+      jobSkillsApply(search, lookups),
+      f.sdgs.length > 0,
+      f.targetedGroups.length > 0,
+      f.provider !== null,
+      f.featured !== null,
+      f.age !== null,
+      f.customFields.length > 0,
+    ].filter(Boolean).length;
+    const parts = [
+      ...named,
+      ...(others > 0
+        ? [{ text: `+${others}`, tone: "empty" as SegmentTone }]
+        : []),
+    ];
+    return parts.length > 0 ? parts : null;
+  })();
+
   return (
     // MainLayout centres a flex child, so the root must claim the full width itself —
     // the purple band then bleeds edge to edge while the content stays contained.
@@ -158,35 +218,72 @@ export const DiscoverySurface: React.FC = () => {
               />
             </div>
           </div>
-          {/* One search box, the Filters button and the Saved link on every breakpoint
-              (YOM-1330): the five-segment bar and the mobile summary pill are gone; every
-              filter is reached through the dialog. */}
-          <div className="mx-auto flex w-full items-center gap-2 text-black md:max-w-3xl">
+          {/* `block`, not a centring flex row: as a flex ITEM the scroller sized itself to its
+              content (1322px of badges), so `overflow-x-auto` never engaged — between md and
+              ~1350px the row ran off both edges of the hero, the first badge was unreachable at
+              a negative x, and the whole PAGE scrolled sideways. As a block it takes the hero's
+              width and scrolls inside it; the row centres itself when it fits.
+              `min-h-10` = the 36px badges plus the scroller's 4px bottom padding: the row's
+              height is spoken for before the lookups resolve, as the mobile row's is below. */}
+          <div className="hidden min-w-0 md:block md:min-h-10">
+            <QuickSearchRow wrap={false} />
+          </div>
+          <div className="hidden items-center gap-2 md:flex">
             <div className="grow">
-              <FreeTextSearchInput
-                initial={state.filters.q}
-                onCommit={(q) =>
-                  dispatch({ kind: "patchFilters", patch: { q } })
-                }
-              />
+              <SegmentedSearchBar onOpenFilters={() => setFiltersOpen(true)} />
             </div>
+            <SavedOpportunitiesLink idSuffix="Md" />
+          </div>
+          {/* Below md the badge row sits ABOVE the search pill, inside the purple header, matching
+              desktop (2026-09-22). It scrolls sideways at compact density; `min-h-8` reserves its
+              line so the header does not jump when the lookups resolve and the badges appear. */}
+          <div className="min-h-8 min-w-0 md:hidden">
+            <QuickSearchRow wrap={false} />
+          </div>
+          {/* Below md the search input collapses into this ONE pill, which opens the filters
+              sheet itself — so there is no separate Filters button beside it (Jason, 2026-10-22:
+              it duplicated the tap target). The filter count rides inside the pill instead, as
+              the green badge the floating button and the desktop bar use. */}
+          <div className="flex items-center gap-2 md:hidden">
             <button
-              id="btnDiscoveryFilters" // e2e
               type="button"
               onClick={() => setFiltersOpen(true)}
-              className="bg-green hover:bg-green-dark flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white"
+              className="flex min-h-12 min-w-0 grow items-center gap-3 rounded-full bg-white px-4 py-1.5 text-left text-black"
             >
-              <IoOptionsOutline className="h-4 w-4" />
-              <span className="max-md:sr-only">Filters</span>
-              {filterCount > 0 && (
-                <span className="text-green flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-xs">
-                  {filterCount}
+              <IoSearchOutline
+                aria-hidden
+                className="text-gray-dark h-5 w-5 shrink-0"
+              />
+              <span className="min-w-0 grow">
+                <span className="block truncate text-sm font-semibold">
+                  {state.filters.q ?? "Search opportunities"}
                 </span>
-              )}
+                {pillSummary && (
+                  <span className="text-gray-dark block truncate text-[11px] font-semibold">
+                    {pillSummary.map((part, index) => (
+                      <React.Fragment key={part.text}>
+                        {index > 0 && " · "}
+                        <span className={SEGMENT_TONE_TEXT[part.tone]}>
+                          {part.text}
+                        </span>
+                      </React.Fragment>
+                    ))}
+                  </span>
+                )}
+              </span>
+              <span className="text-green flex shrink-0 items-center gap-1 text-xs font-semibold">
+                <IoOptionsOutline aria-hidden className="h-5 w-5" />
+                <span className="sr-only">Filters</span>
+                {filterCount > 0 && (
+                  <span className="bg-green flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-white">
+                    {filterCount}
+                  </span>
+                )}
+              </span>
             </button>
-            <SavedOpportunitiesLink />
+            <SavedOpportunitiesLink idSuffix="Sm" />
           </div>
-          <ShortcutChipRow />
+          <CategoryCarousel />
         </div>
       </header>
 
@@ -207,12 +304,21 @@ export const DiscoverySurface: React.FC = () => {
         <JumpToTop />
       </main>
 
-      {/* One container on every breakpoint (YOM-1330): the dialog is full-screen below `md`. */}
-      <FiltersDialog
-        open={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-        onEditPreferences={editPreferences}
-      />
+      {/* Same filter state, two containers — the breakpoint picks the chrome, never the content. */}
+      <div className="hidden md:contents">
+        <FiltersDialog
+          open={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          onEditPreferences={editPreferences}
+        />
+      </div>
+      <div className="md:hidden">
+        <FiltersSheet
+          open={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          onEditPreferences={editPreferences}
+        />
+      </div>
       {/* Mounted only while open — the dialog seeds its draft from stored preferences at mount. */}
       {wizardShown && (
         <PersonalizeDialog

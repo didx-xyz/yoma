@@ -1254,7 +1254,7 @@ const OpportunityPublicDetails: React.FC<{
                       icon={<IoIdCardOutline className="h-5 w-5" />}
                       toneClass={TONE.blue}
                       title="Your credential"
-                      note="Once approved, a credential is added to your Yo-ID and the opportunity to your CV."
+                      note="Once approved, a credential is added to your Yo-ID Passport and the opportunity to your CV."
                     />
                     {(opportunityInfo.zltoRewardEstimate ?? 0) > 0 && (
                       <DialogStep
@@ -1352,7 +1352,7 @@ const OpportunityPublicDetails: React.FC<{
                       icon={<IoShieldCheckmarkOutline className="h-5 w-5" />}
                       toneClass={TONE.green}
                       title="A result within 3–4 business days"
-                      note="Most reviews finish in that time. Once approved, your credential appears in your Yo-ID and the opportunity on your CV."
+                      note="Most reviews finish in that time. Once approved, your credential appears in your Yo-ID Passport and the opportunity on your CV."
                     />
                     <DialogStep
                       icon={<IoTimeOutline className="h-5 w-5" />}
